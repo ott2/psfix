@@ -111,7 +111,7 @@ dvips), or use freely licensed files.
 | `~/bib/papers/TUB-Math-550-1997.ps.gz` | dvipsk 5.58f | no | 600 |
 | `~/bib/papers/UU-CS-1996-02.ps` | dvips 5.58 (with idraw figures) | no | 600 |
 | `~/bib/papers/85-663.ps` | Digipaper tc2ps (not dvips) | no | n/a |
-| `~/bib/inbox/1992-12.ps.gz` | dvips 5.519 | no | 600 |
+| `~/bib/papers/RUU-CS-1992-12.ps` (was `inbox/1992-12.ps.gz`) | dvips 5.519 | no | 600 |
 | `~/bib/inbox/1997-31.ps.gz` | dvips 5.58 | no | 600 |
 | `~/bib/inbox/Report-609-1998.ps.gz` | dvips(k) 5.86 | yes (15) | 600 |
 | `~/bib/inbox/Report-611-1998.ps.gz` | dvips(k) 5.86 | yes (22) | 600 |
