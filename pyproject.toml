@@ -1,0 +1,19 @@
+[project]
+name = "psfix"
+dynamic = ["version"]
+description = "Readable PDFs from old TeX PostScript: name dvips bitmap fonts and use Type 1 fonts instead"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["psfix"]
+
+[tool.setuptools.dynamic]
+version = { attr = "psfix.__version__" }
