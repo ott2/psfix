@@ -122,7 +122,7 @@ dvips), or use freely licensed files.
   other names.  Look there if they have gone.
 - `85-663.ps` is not dvips output.  It is a test that psfix refuses
   cleanly.
-- `psfix.zip` (repo root, untracked, added by Andras 4 Dec 2026),
+- `corpus/psfix.zip` (added by Andras 4 Dec 2026; moved from the repo root),
   extracted to `corpus/zip/`: 79 dvips files (dvips 5.4 to 5.86), each
   with `NAME.pkfixh` or `NAME.pdf.pkfixh`, the pkfixh/pkfixhprob command
   Andras used, with his `-f` and `-k` overrides.  `fasc5a.pkfixh` is
@@ -144,8 +144,8 @@ dvips), or use freely licensed files.
     Inference: the options (Feb 2015) were for an earlier version of the
     file (Sep 2015).  Use the comments as the truth for fasc6a.
     `fasc6a.pdf` (pkfixh output from the earlier PS, 2017; 14 Type 3
-    fonts left) and `fasc6a-20150923.pdf` (2022; 15 left) are in the
-    repo root, untracked and gitignored: kept for the later "repair
+    fonts left) and `fasc6a-20150923.pdf` (2022; 15 left) are in
+    `corpus/pdf/`: kept for the later "repair
     existing PDFs" phase, not used in Phase 1.
   - `fasc5a-20190911.ps` is dvips 5.98 without comments.
 
