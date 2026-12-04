@@ -1,0 +1,141 @@
+import contextlib
+import fnmatch
+import io
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from psfix import candidates, cli, dvips, naming
+from psfix.mapping import parse_mapping
+from tests.fixtures import dvips_file, font_def
+from tests.test_match import ROMAN, SANS, SLANTED, font_from
+
+TFMS = {t.name: t for t in (ROMAN, SLANTED, SANS)}
+
+
+def fake_find(pattern):
+    return [t for n, t in sorted(TFMS.items()) if fnmatch.fnmatchcase(n, pattern)]
+
+
+def fake_set(include=(), exclude=(), dirs=()):
+    return [t for n, t in sorted(TFMS.items()) if not any(fnmatch.fnmatchcase(n, x) for x in exclude)]
+
+
+def document(*fonts_and_comments) -> bytes:
+    return dvips_file("\n".join(font_def(f, c) for f, c in fonts_and_comments))
+
+
+@mock.patch.object(candidates, "find_tfms", fake_find)
+@mock.patch.object(candidates, "tfm_set", fake_set)
+class NamingTest(unittest.TestCase):
+    def name(self, data, map_text="", **kw):
+        dvi = dvips.parse(data)
+        return {n.font.key: n for n in naming.name_fonts(dvi, parse_mapping(map_text), shapes=False, **kw)}
+
+    def test_comment_is_used_and_snapped(self):
+        data = document((font_from(SANS, 1.095), "xss10 10.95 26"))
+        n = self.name(data)["Fa"]
+        self.assertEqual((n.source, n.status, str(n.cand)), ("comment", "sure", "xss10 @ 1.095X"))
+        self.assertTrue(n.substitute)
+
+    def test_guess(self):
+        n = self.name(document((font_from(SANS), None)))["Fa"]
+        self.assertEqual((n.source, n.status, n.cand.name), ("guess", "sure", "xss10"))
+
+    def test_twins_are_weak_and_kept(self):
+        n = self.name(document((font_from(ROMAN), None)))["Fa"]
+        self.assertEqual(n.status, "weak")
+        self.assertFalse(n.substitute)
+
+    def test_accept_weak(self):
+        n = self.name(document((font_from(ROMAN), None)), accept_weak=True)["Fa"]
+        self.assertTrue(n.accepted and n.substitute)
+
+    def test_map_wins_over_comment(self):
+        data = document((font_from(SANS), "xss10 10 26"))
+        n = self.name(data, '[fonts]\nFa = "keep"')["Fa"]
+        self.assertEqual((n.source, n.status), ("map", "keep"))
+        self.assertFalse(n.substitute)
+
+    def test_map_exact(self):
+        n = self.name(document((font_from(ROMAN), None)), '[fonts]\nFa = "xsl10 @ 10pt"')["Fa"]
+        self.assertEqual((n.source, n.status, str(n.cand)), ("map", "sure", "xsl10 @ 1X"))
+        self.assertIn("26/26", n.reason)
+
+    def test_map_unknown_font(self):
+        n = self.name(document((font_from(ROMAN), None)), '[fonts]\nFa = "nosuch10 @ 1X"')["Fa"]
+        self.assertEqual(n.status, "none")
+
+    def test_map_alternatives_are_chosen_by_evidence(self):
+        n = self.name(document((font_from(SANS), None)), '[fonts]\nFa = "xr10 | xss10"')["Fa"]
+        self.assertEqual((n.source, n.cand.name, n.status), ("map", "xss10", "sure"))
+
+    def test_figure_font_key(self):
+        data = dvips_file(font_def(font_from(SANS)) + "\n%%BeginDocument: fig.ps\n"
+                          + font_def(font_from(ROMAN)) + "\n%%EndDocument")
+        names = self.name(data, '[fonts]\n"doc1/Fa" = "keep"')
+        self.assertEqual(names["Fa"].source, "guess")
+        self.assertEqual(names["doc1/Fa"].status, "keep")
+
+    def test_least_certain_first(self):
+        names = self.name(document((font_from(SANS, fid="Fa"), None), (font_from(ROMAN, fid="Fb"), None)))
+        order = [n.font.key for n in naming.least_certain_first(list(names.values()))]
+        self.assertEqual(order, ["Fb", "Fa"])
+
+
+@mock.patch.object(candidates, "find_tfms", fake_find)
+@mock.patch.object(candidates, "tfm_set", fake_set)
+class CliTest(unittest.TestCase):
+    def run_cli(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(list(args))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_fonts_and_starter_map(self):
+        with tempfile.TemporaryDirectory() as d:
+            ps = Path(d) / "doc.ps"
+            ps.write_bytes(document((font_from(SANS, fid="Fa"), None), (font_from(ROMAN, fid="Fb"), None)))
+            out_map = Path(d) / "doc.psfix.toml"
+            code, out, _ = self.run_cli("fonts", str(ps), "--no-shapes", "--write-map", str(out_map))
+            self.assertEqual(code, cli.EXIT_UNSURE)
+            self.assertIn("1 sure, 1 weak", out)
+            text = out_map.read_text()
+            self.assertIn('\nFa = "xss10 @ 1X"', text)
+            self.assertIn('\n# Fb = "x', text)
+            # Accepting the weak guess by uncommenting it settles the document.
+            out_map.write_text(text.replace("# Fb = ", "Fb = "))
+            code, out, _ = self.run_cli("fonts", str(ps), "--no-shapes")
+            self.assertEqual(code, cli.EXIT_OK)
+            self.assertIn("2 sure", out)
+
+    def test_write_map_does_not_overwrite(self):
+        with tempfile.TemporaryDirectory() as d:
+            ps = Path(d) / "doc.ps"
+            ps.write_bytes(document((font_from(SANS), None)))
+            (Path(d) / "m.toml").write_text("")
+            code, _, err = self.run_cli("fonts", str(ps), "--no-shapes", "--write-map", str(Path(d) / "m.toml"))
+            self.assertEqual(code, cli.EXIT_ERROR)
+            self.assertIn("--force", err)
+
+    def test_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            ps = Path(d) / "x.ps"
+            ps.write_bytes(b"%!PS-Adobe-3.0\n%%Creator: not dvips\nshowpage\n")
+            code, _, err = self.run_cli("fonts", str(ps))
+            self.assertEqual(code, cli.EXIT_ERROR)
+            self.assertIn("refused", err)
+
+    def test_bad_map(self):
+        with tempfile.TemporaryDirectory() as d:
+            ps = Path(d) / "doc.ps"
+            ps.write_bytes(document((font_from(SANS), None)))
+            (Path(d) / "doc.psfix.toml").write_text('[fonts]\nFa = "cmr10 @"\n')
+            code, _, err = self.run_cli("fonts", str(ps), "--no-shapes")
+            self.assertEqual(code, cli.EXIT_ERROR)
+            self.assertIn("fonts.Fa", err)
+
+
+if __name__ == "__main__":
+    unittest.main()

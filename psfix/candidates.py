@@ -71,6 +71,7 @@ def mag_prior(mag: float) -> float:
 class Candidate:
     tfm: TFM
     mag: float
+    preferred: bool = False      # a magnification the user named as likeliest
 
     @property
     def name(self) -> str:
@@ -82,7 +83,7 @@ class Candidate:
 
     @property
     def prior(self) -> float:
-        return mag_prior(self.mag) + family_prior(self.name)
+        return (0.0 if self.preferred else mag_prior(self.mag)) + family_prior(self.name)
 
     def __str__(self) -> str:
         return f"{self.name} @ {self.mag:g}X"
@@ -150,3 +151,26 @@ def tfm_set(include: tuple[str, ...] = (), exclude: tuple[str, ...] = (),
 
 def all_mags() -> tuple[float, ...]:
     return MAGSTEPS + OTHER_MAGS
+
+
+def find_tfms(pattern: str) -> list[TFM]:
+    """TFMs whose names match a glob, anywhere in the font tree; an exact
+    name is also looked up with kpsewhich (TEXMFHOME, TEXMFLOCAL)."""
+    if not any(ch in pattern for ch in "*?["):
+        t = tfm_mod.find_tfm(pattern)
+        return [t] if t is not None else []
+    out = []
+    for name, path in sorted(_all_tfm_files().items()):
+        if fnmatch.fnmatchcase(name, pattern):
+            t = _load(path)
+            if t is not None:
+                out.append(t)
+    return out
+
+
+def snap_mag(mag: float, tolerance: float = 0.005) -> float:
+    """A magnification within ``tolerance`` (relative) of a magstep, as the magstep."""
+    for m in MAGSTEPS:
+        if abs(mag / m - 1) <= tolerance:
+            return m
+    return round(mag, 4)

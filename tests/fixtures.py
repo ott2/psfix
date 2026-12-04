@@ -62,3 +62,15 @@ COMMENTED = "\n".join([
     "/Fb 1 3 df" + short_char(2, b"\x18", 8, 1, 0, 1, 60) + " E",
     "%EndDVIPSBitmapFont",
 ])
+
+
+def font_def(font, comment: str | None = None) -> str:
+    """dvips text defining a BitmapFont (short-form characters, tex.pro)."""
+    parts = [f"%DVIPSBitmapFont: {font.id} {comment}"] if comment else []
+    body = "".join(short_char(g.code, g.bitmap or bytes(((g.width + 7) // 8) * g.height),
+                              g.width, g.height, g.hoff, g.voff, g.dx)
+                   for g in sorted(font.glyphs.values(), key=lambda g: g.code))
+    parts.append(f"/{font.id} {len(font.glyphs)} {font.maxcode + 1} df{body} E")
+    if comment:
+        parts.append("%EndDVIPSBitmapFont")
+    return "\n".join(parts)
