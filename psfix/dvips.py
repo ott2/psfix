@@ -21,6 +21,7 @@ from the top left, and DX is the escapement in whole pixels.
 
 from __future__ import annotations
 
+import gzip
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -82,6 +83,7 @@ class DvipsFile:
     resolution: tuple[int, int]   # (x, y) dots per inch
     compressed: bool              # texc.pro (run-length-encoded bitmaps)
     fonts: list[BitmapFont]
+    mag: int = 1000               # DVI magnification, in thousandths
 
     @property
     def has_comments(self) -> bool:
@@ -199,6 +201,9 @@ def _read_font(data: bytes, m: re.Match) -> BitmapFont:
 
 
 def parse(data: bytes, path: Path | None = None) -> DvipsFile:
+    """Read dvips output (gzipped or not) from bytes."""
+    if data[:2] == b"\x1f\x8b":
+        data = gzip.decompress(data)
     if not data.startswith(b"%!"):
         raise NotDvipsError("not a PostScript file (no %! at the start)")
     cm = _CREATOR.search(data, 0, 4096)
@@ -208,6 +213,7 @@ def parse(data: bytes, path: Path | None = None) -> DvipsFile:
         raise NotDvipsError(f"not dvips output (no TeXDict setup line; creator {creator!r})")
     numbers = td.group(1).split()
     resolution = (int(numbers[-2]), int(numbers[-1]))
+    mag = int(numbers[-3]) or 1000
     compressed = b"%%BeginProcSet: texc.pro" in data
 
     comments = {}
@@ -229,9 +235,10 @@ def parse(data: bytes, path: Path | None = None) -> DvipsFile:
     if not fonts:
         raise NotDvipsError("no bitmap (Type 3) fonts from dvips in the file")
     return DvipsFile(path=path, data=data, creator=creator, resolution=resolution,
-                     compressed=compressed, fonts=fonts)
+                     compressed=compressed, fonts=fonts, mag=mag)
 
 
 def read(path: str | Path) -> DvipsFile:
+    """Read a dvips file, gzipped or not."""
     path = Path(path)
     return parse(path.read_bytes(), path)

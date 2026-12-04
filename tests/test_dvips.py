@@ -1,3 +1,4 @@
+import gzip
 import unittest
 
 from psfix import dvips
@@ -19,6 +20,19 @@ class TestParse(unittest.TestCase):
         self.assertIn(b"TeXDict begin 1000 300 300 @start", data)
         f = dvips.parse(data)
         self.assertEqual(f.resolution, (300, 300))
+        self.assertEqual(len(f.fonts), 2)
+
+    def test_magnification(self):
+        self.assertEqual(dvips.parse(fx.dvips_file(fx.TWO_FONTS)).mag, 1000)
+        data = fx.dvips_file(fx.TWO_FONTS).replace(b" 1000 600 600 ", b" 1200 600 600 ")
+        self.assertEqual(dvips.parse(data).mag, 1200)
+        old = b"TeXDict begin 1200 300 300 @start"
+        data = fx.dvips_file(fx.TWO_FONTS).replace(
+            b"TeXDict begin 39158280 55380996 1000 600 600 (test.dvi)\n@start", old)
+        self.assertEqual(dvips.parse(data).mag, 1200)
+
+    def test_gzipped(self):
+        f = dvips.parse(gzip.compress(fx.dvips_file(fx.TWO_FONTS)))
         self.assertEqual(len(f.fonts), 2)
 
     def test_fonts_and_codes(self):
