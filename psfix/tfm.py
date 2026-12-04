@@ -48,8 +48,9 @@ def parse_tfm(data: bytes, name: str = "") -> TFM:
     if len(data) < 24:
         raise TFMError(f"{name}: too short for a TFM file")
     lf, lh, bc, ec, nw, nh, nd, ni, nl, nk, ne, np_ = struct.unpack(">12H", data[:24])
-    if lf * 4 != len(data):
-        raise TFMError(f"{name}: length field {lf * 4} does not match file size {len(data)}")
+    if lf * 4 > len(data):
+        raise TFMError(f"{name}: file is shorter ({len(data)}) than its length field ({lf * 4})")
+    data = data[:lf * 4]    # TeX ignores anything after; some installed TFMs are padded
     if lh < 2 or not (bc <= ec + 1) or ec > 255:
         raise TFMError(f"{name}: bad header")
     if lf != 6 + lh + (ec - bc + 1) + nw + nh + nd + ni + nl + nk + ne + np_:

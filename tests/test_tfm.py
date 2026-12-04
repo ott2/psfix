@@ -53,6 +53,10 @@ class TestParseTFM(unittest.TestCase):
         self.assertAlmostEqual(self.t.depth_pt(103), 1.9, places=5)
         self.assertEqual(self.t.depth_pt(65), 0.0)
 
+    def test_ignores_trailing_bytes(self):
+        t = tfm.parse_tfm(make_tfm(10.0, {65: (0.5, 0.7, 0.0)}) + bytes(184), "padded")
+        self.assertAlmostEqual(t.widths[65], 0.5)
+
     def test_rejects_truncated(self):
         with self.assertRaises(tfm.TFMError):
             tfm.parse_tfm(self.data[:-4], "bad")

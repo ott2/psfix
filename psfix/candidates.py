@@ -1,0 +1,133 @@
+"""The fonts a bitmap font might be: TFMs from TeX's font tree, at magnifications.
+
+The list is generated from the installed TeX fonts, not fixed, so that
+fonts such as cmr17 at 20.74pt, Euler or blackboard bold are not missed
+because nobody thought to list them.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import functools
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import tfm as tfm_mod
+from .tfm import TFM
+
+# TeX's magsteps, as TeX itself writes them in DVI files (\magstephalf = 1095).
+MAGSTEPS = (1.0, 1.095, 1.2, 1.44, 1.728, 2.074, 2.488)
+# Other magnifications people used ("cmr10 at 11pt"); less likely a priori.
+OTHER_MAGS = tuple(m / 10 for m in range(5, 31) if m not in (10, 12))
+
+# Under $TEXMFDIST: the families old TeX documents were made with.
+DEFAULT_DIRS = (
+    "fonts/tfm/public/cm",
+    "fonts/tfm/public/amsfonts",       # cmextra, symbols (msam, msbm), euler, cyrillic
+    "fonts/tfm/public/latex-fonts",    # lasy, line, circle
+    "fonts/tfm/public/knuth-lib",      # manfnt, logo
+    "fonts/tfm/public/bbm",
+    "fonts/tfm/public/stmaryrd",
+    "fonts/tfm/public/rsfs",
+)
+
+# Prior cost of a magnification, in nats like the matcher's scores: the
+# unmagnified font is likeliest, then the magsteps, then anything else.
+PRIOR_MAG1 = 0.0
+PRIOR_MAGSTEP = 1.0
+PRIOR_OTHER = 2.5
+PRIOR_FREE = 4.0       # a scale fitted to the document ("at 8.22pt")
+
+
+def mag_prior(mag: float) -> float:
+    if mag == 1.0:
+        return PRIOR_MAG1
+    if mag in MAGSTEPS:
+        return PRIOR_MAGSTEP
+    return PRIOR_OTHER if mag in OTHER_MAGS else PRIOR_FREE
+
+
+@dataclass(frozen=True)
+class Candidate:
+    tfm: TFM
+    mag: float
+
+    @property
+    def name(self) -> str:
+        return self.tfm.name
+
+    @property
+    def size_pt(self) -> float:
+        return self.tfm.design_size * self.mag
+
+    @property
+    def prior(self) -> float:
+        return mag_prior(self.mag)
+
+    def __str__(self) -> str:
+        return f"{self.name} @ {self.mag:g}X"
+
+
+@functools.cache
+def texmfdist() -> Path | None:
+    try:
+        out = subprocess.run(["kpsewhich", "-var-value=TEXMFDIST"],
+                             capture_output=True, text=True, check=False).stdout.strip()
+    except FileNotFoundError:
+        return None
+    return Path(out) if out else None
+
+
+@functools.cache
+def _all_tfm_files() -> dict[str, Path]:
+    """Every TFM under $TEXMFDIST/fonts/tfm, by name (first found wins)."""
+    root = texmfdist()
+    found: dict[str, Path] = {}
+    if root is None:
+        return found
+    for p in sorted((root / "fonts" / "tfm").rglob("*.tfm")):
+        found.setdefault(p.stem, p)
+    return found
+
+
+def _dir_tfm_files(dirs: tuple[str, ...]) -> dict[str, Path]:
+    root = texmfdist()
+    found: dict[str, Path] = {}
+    if root is None:
+        return found
+    for d in dirs:
+        for p in sorted((root / d).rglob("*.tfm")):
+            found.setdefault(p.stem, p)
+    return found
+
+
+@functools.cache
+def _load(path: Path) -> TFM | None:
+    try:
+        return tfm_mod.read_tfm(path)
+    except (OSError, tfm_mod.TFMError):
+        return None
+
+
+def tfm_set(include: tuple[str, ...] = (), exclude: tuple[str, ...] = (),
+            dirs: tuple[str, ...] = DEFAULT_DIRS) -> list[TFM]:
+    """TFMs in the default directories, plus names matching ``include``
+    globs anywhere in the font tree, minus names matching ``exclude``."""
+    files = dict(_dir_tfm_files(dirs))
+    if include:
+        for name, path in _all_tfm_files().items():
+            if any(fnmatch.fnmatchcase(name, pat) for pat in include):
+                files.setdefault(name, path)
+    out = []
+    for name in sorted(files):
+        if any(fnmatch.fnmatchcase(name, pat) for pat in exclude):
+            continue
+        t = _load(files[name])
+        if t is not None:
+            out.append(t)
+    return out
+
+
+def all_mags() -> tuple[float, ...]:
+    return MAGSTEPS + OTHER_MAGS

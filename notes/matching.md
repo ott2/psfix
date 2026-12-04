@@ -98,3 +98,39 @@ truth; where he couldn't identify a font he kept the bitmap (`-k`).
 Evaluation against `corpus/zip/` therefore reports agreements,
 disagreements (each settled by rendering evidence), and fonts Andras
 kept that psfix can name.
+
+## 4 Dec 2026: the Phase 1 metric matcher, evaluated (Claude)
+
+`psfix/match.py`, evaluated with `tools/evaluate.py` on all 86 dvips
+files (2358 fonts, about 20 s).
+
+**Ink overshoots the TFM box, one-sidedly.**  Over 2467 glyphs of fonts
+named by comments (Report-609, Report-611, fasc6a), ink top minus TFM
+height, rounded to pixels: 0 in 48%, +1 in 33%, +2 in 10%, +3 in 2%,
+−1 in 2%; the bottom against the depth is the same.  The prototype's
+symmetric penalty was therefore biased toward fonts a little too large
+(fasc6a `Fw`, cmtt8, lost to cmtt9 @0.9X).  Costs are now minus log
+likelihoods from these frequencies, and the escapement costs from the
+306/314 measurement, so a margin is a log likelihood ratio.
+
+**A missing candidate made the matcher falsely sure.**  fasc6a uses odd
+sizes (cmssq8 at 8.22pt, cmtt12 at 7pt) and fonts outside the default
+set (chess20).  With the truth absent, another font fitted and won by a
+wide margin.  Fixes: each TFM is also tried at its own fitted scale
+(prior 4 nats), which competes and lowers the margin; a best match at
+a fitted scale is never "sure"; nor is one whose escapements miss on
+more than 1 + 10% of the characters.
+
+Against the comments (168 fonts in Report-609, Report-611 and fasc6a):
+
+| | sure | weak | none |
+|---|---|---|---|
+| right | 73 | 63 | |
+| truth among the near-ties | | 14 | |
+| wrong | 0 | 7 | 11 |
+
+The 11 "none" and most of the 7 wrong are fasc6a's non-Latin scripts and
+chess, outside the default candidates (to be named with `include`).
+Of 2358 fonts, 935 are sure, 1390 weak, 33 none.  Most weak ones are
+metric twins (cmr/cmsl, cmsy/icmsy) at margin 0: shape comparison is
+needed to settle them, as expected.

@@ -45,3 +45,19 @@ Each entry: date, who decided, what, and why.
   between them at random.  psfix gives the same answer on every run, and
   never settles a metric-twin tie (cmr/cmsl, cmbx/cmbxsl, ...) by list
   order alone: shape evidence decides, or the font is flagged.
+
+## 4 Dec 2026: scores are log likelihoods (Claude)
+
+Each glyph's escapement and ink-box disagreement costs minus the log of
+its measured frequency for the true font (see `notes/matching.md`),
+capped.  So scores add up across glyphs, a margin is a log likelihood
+ratio, and the "sure" threshold (3 nats, about 20:1) means the same for
+a font of 2 characters as for one of 80.  Priors on magnification are in
+the same units.
+
+## 4 Dec 2026: fitted scales are candidates, never sure (Claude)
+
+Each TFM is also tried at the scale that best fits the escapements.
+Why: when the true font or size is missing from the candidates, another
+font can otherwise win with a confident margin (seen in fasc6a).  A
+font matched only at such a scale is reported weak.
