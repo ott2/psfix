@@ -18,3 +18,17 @@ Each entry: date, who decided, what, and why.
   Fixtures are small synthetic files built in `tests/fixtures.py`.
 - **TFMs are found with `kpsewhich -no-mktex=tfm`** (Claude, default), so
   that psfix never triggers font generation as a side effect.
+- **psfix rewrites the PostScript itself** (Andras).  It writes a small
+  DVI file per font, runs dvips on it, and splices in the Type 1 fonts,
+  as pkfix does, but in fresh code.  pkfix is not a runtime dependency.
+  Why: self-contained, MIT-clean, and psfix controls merging, kept
+  bitmaps, and fonts in figures and sections.
+- **Substitute only on good evidence** (Andras).  "The tool should aim
+  to output a useful document always."  A font that nothing fits stays
+  a bitmap.  A font with good evidence is substituted.  Weak evidence is
+  flagged.  Claude's reading, to be confirmed: a weakly matched font is
+  kept as a bitmap by default, with the best guess written into the
+  starter map, so one edit accepts it; `--accept-weak` substitutes
+  them all.
+- **Command line: subcommands `fonts`, `fix`, `sheet`**, with the TOML
+  mapping files as in `notes/phase1-proposal.md` (Andras).

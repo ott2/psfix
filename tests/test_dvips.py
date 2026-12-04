@@ -12,6 +12,15 @@ class TestParse(unittest.TestCase):
         self.assertFalse(f.compressed)
         self.assertFalse(f.has_comments)
 
+    def test_old_three_number_setup_line(self):
+        data = fx.dvips_file(fx.TWO_FONTS, resolution=300).replace(
+            b"TeXDict begin 39158280 55380996 1000 300 300 (test.dvi)\n@start",
+            b"TeXDict begin 1000 300 300 @start")
+        self.assertIn(b"TeXDict begin 1000 300 300 @start", data)
+        f = dvips.parse(data)
+        self.assertEqual(f.resolution, (300, 300))
+        self.assertEqual(len(f.fonts), 2)
+
     def test_fonts_and_codes(self):
         f = dvips.parse(fx.dvips_file(fx.TWO_FONTS))
         self.assertEqual([x.id for x in f.fonts], ["Fa", "Fb"])

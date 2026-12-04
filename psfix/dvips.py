@@ -89,7 +89,9 @@ class DvipsFile:
 
 
 _CREATOR = re.compile(rb"^%%Creator:[ \t]*(.*?)[ \t]*\r?$", re.M)
-_TEXDICT = re.compile(rb"TeXDict\s+begin\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)")
+# "TeXDict begin [W H] MAG XRES YRES [(file.dvi)] @start": five numbers from
+# dvips 5.49 or so, three in older versions (5.4x).
+_TEXDICT = re.compile(rb"TeXDict\s+begin\s+((?:\d+\s+){2,4}\d+)\s*(?:\([^)\r\n]*\)\s*)?@start")
 _DPI = re.compile(rb"^%DVIPSParameters:.*?dpi=(\d+)(?:x(\d+))?", re.M)
 _DF = re.compile(rb"/([^\s/(){}<>\[\]%]+)\s+(\d+)\s+(\d+)\s+(?:(\d+)\s+(\d+)\s+(dfs)|(df))(?![^\s/(){}<>\[\]%])")
 _COMMENT = re.compile(rb"^%DVIPSBitmapFont:[ \t]+(\S+)[ \t]+(\S+)[ \t]+([\d.]+)[ \t]+(\d+)", re.M)
@@ -204,7 +206,8 @@ def parse(data: bytes, path: Path | None = None) -> DvipsFile:
     td = _TEXDICT.search(data)
     if td is None:
         raise NotDvipsError(f"not dvips output (no TeXDict setup line; creator {creator!r})")
-    resolution = (int(td.group(4)), int(td.group(5)))
+    numbers = td.group(1).split()
+    resolution = (int(numbers[-2]), int(numbers[-1]))
     compressed = b"%%BeginProcSet: texc.pro" in data
 
     comments = {}

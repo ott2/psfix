@@ -122,6 +122,13 @@ dvips), or use freely licensed files.
   other names.  Look there if they have gone.
 - `85-663.ps` is not dvips output.  It is a test that psfix refuses
   cleanly.
+- `psfix.zip` (repo root, untracked, added by Andras 4 Dec 2026),
+  extracted to `corpus/zip/`: 79 dvips files (dvips 5.4 to 5.86), each
+  with `NAME.pkfixh` or `NAME.pdf.pkfixh`, the pkfixh/pkfixhprob command
+  Andras used, with his `-f` and `-k` overrides.  These are checked
+  answers for the hard fonts.  Five option files have no PostScript
+  (`1996-02`, probably `UU-CS-1996-02`; `diss`, `fasc5a`, `fasc6a`,
+  `natural`).  `fasc5a.pkfixh` is notes, not a command.
 
 ## Security: PostScript is a program
 
