@@ -59,3 +59,42 @@ tie under both scores, as expected.  They need the glyph shapes.
   scores are equal.
 - Generate the candidate list from TeX's font directories, not from a
   fixed list.
+
+## 4 Dec 2026: a close call settled by rendering (Claude, for Andras)
+
+1996-02 (= UU-CS-1996-02) font `Fb` is a single *k* at 14.4pt.  Andras
+had overridden pkfix-helper's cmmi12 @1.2X with cmmi10 @1.44X, and was
+unsure.  Scripts: `scratch/close_call.py`, `scratch/mf/` (untracked).
+
+- Metrics: escapement 61 px.  cmmi12 @1.2X predicts 60.88 (→ 61);
+  cmmi10 @1.44X predicts 62.24 (→ 62).  Heights agree.
+- Shapes: both rendered by Metafont at 600 dpi in all 18 of the 600 dpi
+  modes in `modes.mf`, and compared with the original bitmap pixel by
+  pixel (ink boxes aligned, shifts of up to 2 px tried).  Best
+  results: cmmi12 @1.2X differs in 15 of about 1020 pixels (modes
+  `ricohsp` and `ljfzzzfr`, which give the same bitmap); cmmi10 @1.44X in
+  205 at best.  The ink box of cmmi12 @1.2X is the original's, 52 × 84;
+  cmmi10's is 53 wide.
+- Check of the mode on a font not in doubt (`Fr`, cmr10, 10 glyphs, mode
+  `ricohsp`): comma, T, g and o identical, s, y within 1–6 pixels, A and w
+  within 19, but a 81 and m 158 (and 1 px wider).  *Inference:* the
+  site's PK fonts came from a slightly different version of the CM
+  sources, which also explains the rare one-pixel escapement errors.
+
+Conclusions:
+
+- cmmi12 @1.2X is the answer for `Fb`, with good evidence.
+- **The bitmap-hash hypothesis is half right.**  With the right mode,
+  many glyphs are pixel-identical, but not all, so matching must count
+  differing pixels rather than compare hashes.
+- Rendering candidates with Metafont is cheap (a second or so per font)
+  and settles close calls that metrics can't.  The document's mode can be
+  found once per document from its large, unambiguous fonts, then reused
+  for the hard ones.  This is the Phase 2 matcher; it also answers
+  cmr/cmsl twins without a slant heuristic.
+
+Andras's comment (4 Dec 2026): his overrides are hints, not ground
+truth; where he couldn't identify a font he kept the bitmap (`-k`).
+Evaluation against `corpus/zip/` therefore reports agreements,
+disagreements (each settled by rendering evidence), and fonts Andras
+kept that psfix can name.

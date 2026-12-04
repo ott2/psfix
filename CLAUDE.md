@@ -125,8 +125,15 @@ dvips), or use freely licensed files.
 - `psfix.zip` (repo root, untracked, added by Andras 4 Dec 2026),
   extracted to `corpus/zip/`: 79 dvips files (dvips 5.4 to 5.86), each
   with `NAME.pkfixh` or `NAME.pdf.pkfixh`, the pkfixh/pkfixhprob command
-  Andras used, with his `-f` and `-k` overrides.  These are checked
-  answers for the hard fonts.  `fasc5a.pkfixh` is notes, not a command.
+  Andras used, with his `-f` and `-k` overrides.  `fasc5a.pkfixh` is
+  notes, not a command.
+  - **The overrides are hints, not ground truth** (Andras).  Some were
+    close calls made by eye (one, 1996-02 `Fb`, was overturned by pixel
+    comparison: see `notes/matching.md`).  `-k` often means "could not
+    identify it", so a good name there is a gain, not an error.  Score
+    psfix against them as: agrees / disagrees (settle by rendering
+    evidence) / psfix names a font Andras kept.  Only DVIPSBitmapFont
+    comments are ground truth.
   - The zip was updated the same day with five `.ps.gz` files for the
     option files that lacked PostScript; they are decompressed beside
     them in `corpus/zip/`.
