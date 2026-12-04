@@ -1,0 +1,24 @@
+#!/bin/sh
+# for diagnosing problematic fonts
+
+#PDFTEX=/Library/TeX/Distributions/TeXLive-2014.texdist/Contents/Programs/x86_64/pdftex
+PDFTEX=pdftex
+
+export PERL_HASH_SEED
+PERL_HASH_SEED=0
+PK=/Users/andras/porting/pkfix-helper/pkfix-helper
+PKF=/Users/andras/bin/pkfix
+CA=/Users/andras/porting/pkfix-helper/cache
+F1=$1
+shift
+
+F=`/usr/bin/basename $F1 .ps`
+
+$PK --ps=old.ps --tex=new.tex -C $CA $F1 $F.ps2 $*
+$PKF $F.ps2 $F.ps3
+ps2pdf $F.ps3 $F.pdf
+rm $F.ps2 $F.ps3
+ps2pdf old.ps old.pdf
+$PDFTEX new.tex
+rm new.log new.tex old.ps
+

@@ -1,0 +1,46 @@
+--- pkfix-helper-orig	2012-03-13 10:52:47.000000000 +0000
++++ pkfix-helper	2017-06-17 20:32:19.000000000 +0100
+@@ -190,8 +190,17 @@
+     return 1.0 if $tfm_dot_tfm == 0.0;   # Handle TFM characters that all have zero width.
+     my $optscale = $doc_dot_tfm / $tfm_dot_tfm;
+     unless ($any_scale) {
+-        # Allow only values >= 1.0 and only multiples of 0.1.
+-        return 1.0 if $optscale < 1.0;
++        # Allow only values >= 1.0 and only standard magstep sizes
++	return 1.000 if $optscale < 1.05; # magstep0
++	return 1.095 if $optscale < 1.16; # magstephalf
++	return 1.200 if $optscale < 1.29; # magstep1
++	#return 1.315 if $optscale < 1.38; # mf stepihalf
++	return 1.440 if $optscale < 1.55; # magstep2
++	return 1.728 if $optscale < 1.89; # magstep3
++	return 2.074 if $optscale < 2.21; # magstep4
++	return 2.488 if $optscale < 2.68; # magstep5
++	#return 2.986 if $optscale < 3.19; # mf stepvi
++	# otherwise fall back to multiples of 0.1:
+         $optscale = int($optscale*10 + 0.5) / 10;
+     }
+     return $optscale;
+@@ -801,7 +810,7 @@
+     elsif ($verbose == 1) {
+         printf STDERR "done (%s \@ %.5gX, mismatch=%.5f).\n", $besttfm, $bestscale, $bestmatch;
+     }
+-    warn "${progname}: Best match for $fontname is rather poor\n" if $bestmatch>=1.0;
++    warn "${progname}: Best match for $fontname is rather poor\n" if $bestmatch>=0.6;
+ 
+     # Optionally remove the font from @goodtfmlist.
+     if ($single_font_use) {
+@@ -1023,11 +1032,11 @@
+         my $samplestring = texify @{$name2chars{$fontname}};
+         my $yoffset = ($fontnum-$firstfontnum)*$yinc + $init_yinc;
+         printf SAMPLE_TEX "\\put(0, %d){\\timesbXII %s:}%%\n", $yoffset, $fontname;
+-        my $tfm = $fontmatch{$fontname}->{"tfm"};
++        my $tfm = $fontmatch{$fontname}->{"tfm"} || 'cmr10';
+         my $scale = $fontmatch{$fontname}->{"scale"};
+-        my $size = $tfm2size{$tfm};
++        my $size = $tfm2size{$tfm} || '10pt';
+         printf SAMPLE_TEX "\\font\\somefont=%s%s\\somefont\n",
+-        $tfm, $scale==1.0 ? "" : sprintf(" at %.5gbp", $scale*$size);
++        $tfm, (defined($scale)?$scale:1.0)==1.0 ? "" : sprintf(" at %.5gbp", $scale*$size);
+         printf SAMPLE_TEX "\\put(%d, %d){%s}%%\n", $xinc, $yoffset, $samplestring;
+ 
+         if ($fontnum % $samples_per_page == $samples_per_page-1) {
