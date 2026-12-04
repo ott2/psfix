@@ -5,3 +5,4 @@ __pycache__/
 /corpus/
 .gitcommit.txt
 /*.zip
+/*.pdf

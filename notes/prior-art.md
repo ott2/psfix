@@ -140,3 +140,13 @@ pkfix-helper adds the comments that pkfix needs, by guessing each font.
 - **Candidate lists need to be generated, not fixed.**  For example,
   LaTeX's `\LARGE` at 12pt is cmr17 at 20.74pt (1.2X), which is not in
   the list.  Euler (eusm, eufm), bbm, wncyr and others are missing.
+
+## Run-to-run variation in pkfix-helper
+
+Andras ran pkfix-helper with `PERL_HASH_SEED=0` because without it the
+choice between cmsl and cmr varied between runs; cmsl chosen for cmr was
+the most common error he saw.  *Inference from the 1.6 source:* the
+mismatch sum is sorted before adding, "for floating-point stability",
+but the optimal scale for `@*` is summed in hash order.  With identical
+widths for cmr and cmsl, the last bits of that scale, and so the
+winner, can then depend on hash order.

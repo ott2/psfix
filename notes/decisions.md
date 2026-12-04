@@ -32,3 +32,16 @@ Each entry: date, who decided, what, and why.
   them all.
 - **Command line: subcommands `fonts`, `fix`, `sheet`**, with the TOML
   mapping files as in `notes/phase1-proposal.md` (Andras).
+- **Scoring is statistical** (Andras, agreed by Claude).  Old PK fonts
+  came from older Metafont sources (Computer Modern had at least one
+  major revision), and dvips may have had rounding quirks.  So no single
+  glyph decides: each glyph is evidence, scores tolerate outliers (a
+  few glyphs a pixel off, or differently shaped), and confidence is the
+  margin between the best candidate and the best rival of a different
+  shape.  Exact matches are a bonus, never a requirement.
+- **Deterministic, and no silent twin choices** (Andras's experience,
+  Claude).  By far the most common error in practice was cmsl chosen
+  for cmr; Andras set `PERL_HASH_SEED=0` to stop pkfix-helper choosing
+  between them at random.  psfix gives the same answer on every run, and
+  never settles a metric-twin tie (cmr/cmsl, cmbx/cmbxsl, ...) by list
+  order alone: shape evidence decides, or the font is flagged.

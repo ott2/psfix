@@ -143,6 +143,10 @@ dvips), or use freely licensed files.
     `fasc6a.pkfixh` does not fit it: its font ids map to different fonts.
     Inference: the options (Feb 2015) were for an earlier version of the
     file (Sep 2015).  Use the comments as the truth for fasc6a.
+    `fasc6a.pdf` (pkfixh output from the earlier PS, 2017; 14 Type 3
+    fonts left) and `fasc6a-20150923.pdf` (2022; 15 left) are in the
+    repo root, untracked and gitignored: kept for the later "repair
+    existing PDFs" phase, not used in Phase 1.
   - `fasc5a-20190911.ps` is dvips 5.98 without comments.
 
 ## Security: PostScript is a program
