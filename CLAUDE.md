@@ -126,9 +126,17 @@ dvips), or use freely licensed files.
   extracted to `corpus/zip/`: 79 dvips files (dvips 5.4 to 5.86), each
   with `NAME.pkfixh` or `NAME.pdf.pkfixh`, the pkfixh/pkfixhprob command
   Andras used, with his `-f` and `-k` overrides.  These are checked
-  answers for the hard fonts.  Five option files have no PostScript
-  (`1996-02`, probably `UU-CS-1996-02`; `diss`, `fasc5a`, `fasc6a`,
-  `natural`).  `fasc5a.pkfixh` is notes, not a command.
+  answers for the hard fonts.  `fasc5a.pkfixh` is notes, not a command.
+  - The zip was updated the same day with five `.ps.gz` files for the
+    option files that lacked PostScript; they are decompressed beside
+    them in `corpus/zip/`.
+  - `1996-02.ps` is byte-identical to `UU-CS-1996-02.ps`.
+  - `fasc6a.ps` (dvips 5.98) has `DVIPSBitmapFont` comments for all 66
+    fonts (chess, Devanagari, Arabic, Tamil, Thai among them), but
+    `fasc6a.pkfixh` does not fit it: its font ids map to different fonts.
+    Inference: the options (Feb 2015) were for an earlier version of the
+    file (Sep 2015).  Use the comments as the truth for fasc6a.
+  - `fasc5a-20190911.ps` is dvips 5.98 without comments.
 
 ## Security: PostScript is a program
 
