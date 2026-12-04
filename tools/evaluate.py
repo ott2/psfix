@@ -1,6 +1,6 @@
 """Evaluate psfix's font naming on a corpus.
 
-    python3 -I tools/evaluate.py [-v] FILE.ps ...
+    python3 -I tools/evaluate.py [-v] [--shapes] FILE.ps ...
 
 For each font, psfix guesses as if the file had no DVIPSBitmapFont
 comments, and the guess is compared with:
@@ -8,7 +8,8 @@ comments, and the guess is compared with:
 - the comments, where the file has them (ground truth);
 - Andras's pkfix-helper options, from NAME.pkfixh or NAME.pdf.pkfixh
   beside the file (hints, not truth: see CLAUDE.md).  Fonts without an
-  option are compared with nothing.
+  option are compared with nothing.  pkfix-helper's scales include the
+  DVI magnification; psfix's don't.
 
 Output: one line per font that is wrong, disagrees, or is unsure (all
 fonts with -v), then totals.
@@ -23,7 +24,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from psfix import candidates, dvips, match  # noqa: E402
+from psfix import candidates, dvips, match, shape  # noqa: E402
 
 _OPT_F = re.compile(r"-f\s*([A-Za-z_0-9]+)=([A-Za-z0-9_-]+)(?:@\\?([*\d.]+)X?)?")
 _OPT_K = re.compile(r"-k\s*([A-Za-z_0-9]+)")
@@ -62,7 +63,8 @@ def describe(m: match.Match) -> str:
 
 def main(argv: list[str]) -> int:
     verbose = "-v" in argv
-    paths = [Path(a) for a in argv if a != "-v"]
+    shapes = "--shapes" in argv
+    paths = [Path(a) for a in argv if not a.startswith("-")]
     tfms = candidates.tfm_set()
     print(f"{len(tfms)} candidate TFMs", file=sys.stderr)
     tot: Counter = Counter()
@@ -79,6 +81,8 @@ def main(argv: list[str]) -> int:
         lines = []
         for font in f.fonts:
             m = match.match_font(font, tfms, dpi, f.mag)
+            if shapes:
+                m = shape.refine(m, f.compressed, dpi, f.mag)
             tot["fonts"] += 1
             tot[m.status] += 1
             b = m.best
@@ -98,8 +102,9 @@ def main(argv: list[str]) -> int:
                 if name == "keep":
                     verdict = "gain" if m.status == "sure" else "kept"
                 else:
+                    # pkfix-helper's scale includes the DVI magnification.
                     agree = b is not None and b.cand.name == name and (
-                        mag is None or abs(b.cand.mag / mag - 1) < 0.01)
+                        mag is None or abs(b.cand.mag * f.mag / 1000 / mag - 1) < 0.01)
                     verdict = ("agree" if agree else "DISAGREE") + f"[{m.status}]"
                     if not agree:
                         verdict += f" hint={name}@{mag if mag else '*'}"

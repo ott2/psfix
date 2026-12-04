@@ -40,6 +40,25 @@ PRIOR_OTHER = 2.5
 PRIOR_FREE = 4.0       # a scale fitted to the document ("at 8.22pt")
 
 
+# Families that make up nearly all of old TeX documents; others (cmtex,
+# wncyr, icmmi, logo, ...) cost a little more, so that where two fonts
+# draw the characters used identically, the common one is named.
+COMMON_FAMILIES = frozenset("""
+    cmr cmbx cmti cmsl cmtt cmmi cmsy cmex cmss cmssbx cmssi cmcsc cmbsy
+    cmmib cmb cmbxsl cmbxti cmu cmitt cmsltt cmssdc cmssq cmssqi cmdunh
+    cmfib cmff cmfi cmvtt cmtcsc lasy lasyb msam msbm
+""".split())
+PRIOR_RARE_FAMILY = 0.5
+
+
+def family(name: str) -> str:
+    return name.rstrip("0123456789")
+
+
+def family_prior(name: str) -> float:
+    return 0.0 if family(name) in COMMON_FAMILIES else PRIOR_RARE_FAMILY
+
+
 def mag_prior(mag: float) -> float:
     if mag == 1.0:
         return PRIOR_MAG1
@@ -63,7 +82,7 @@ class Candidate:
 
     @property
     def prior(self) -> float:
-        return mag_prior(self.mag)
+        return mag_prior(self.mag) + family_prior(self.name)
 
     def __str__(self) -> str:
         return f"{self.name} @ {self.mag:g}X"

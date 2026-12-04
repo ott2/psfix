@@ -134,3 +134,56 @@ chess, outside the default candidates (to be named with `include`).
 Of 2358 fonts, 935 are sure, 1390 weak, 33 none.  Most weak ones are
 metric twins (cmr/cmsl, cmsy/icmsy) at margin 0: shape comparison is
 needed to settle them, as expected.
+
+## 4 Dec 2026: shapes in Phase 1 (Claude)
+
+`psfix/gf.py` reads Metafont's GF output (checked against `gftype
+-images` on 36 GF files: identical except glyphs over ~80 px wide, which
+gftype wraps).  `psfix/render.py` runs `mf` in mode `ljfour`, magnified
+to the PK resolution; `psfix/shape.py` compares each glyph with the
+original and re-ranks.
+
+**Shape ratio r** = differing pixels / ink in both, per glyph (scripts
+`scratch/shape_stats.py`, `scratch/sidebyside.py`):
+
+- Report-609/611 (dvips 5.86): for the true font, r = 0 for all 312
+  glyphs.  *Inference:* those PK fonts were made in ljfour, the default
+  600 dpi mode of later TeX distributions.
+- Older files (1996-02, TUB-350 at 300 dpi, RUU-CS-1992-12, diss),
+  metric-sure fonts: r < 0.05 for 69% of glyphs, 0.05–0.15 for 25%,
+  rarely over 0.25.
+- Rivals: cmsl against cmr about 0.3–0.4 per glyph; the `icm*` fonts
+  1.0 (they draw nothing); sizes a step apart 0.05–0.2.
+
+Euler (eu*) has no Metafont source in this TeX Live; those fonts get no
+shape evidence and are reported weak if they come out best.
+
+**Whole corpus with shapes** (2358 fonts, 57 s with a warm cache of 53 MB,
+2932 GF files; about 6 min cold):
+
+| | before shapes | with shapes |
+|---|---|---|
+| sure | 935 | 1900 |
+| weak | 1390 | 426 |
+| none | 33 | 32 |
+| truth: right and sure | 73 | 137 |
+| truth: wrong and sure | 0 | 0 |
+
+Against Andras's hints: 122 agree (sure), 39 agree (weak), 37 fonts he
+kept as bitmaps are named with confidence, and 29 sure disagreements.
+In all 29, psfix's choice is closer to the original than the hint, and
+in 18 it is pixel-identical (e.g. praaa56pp `FB` cmr10 @1X, not @1.2X;
+number-sparse `Fa` cmsl8, not cmsl10 @0.8X).  Three Euler fonts that
+were sure on metrics alone are now weak (not checkable).  1996-02 `Fb`
+is close in ljfour (r 0.106 against 0.117), consistent with the
+exact-mode result above.
+
+Lessons, now rules in the code:
+
+- cmtex and cmtt draw ASCII identically; renderings identical on the
+  characters used count as one shape, and a small family prior names the
+  common font (cmtt).
+- Least-squares scales are slightly off (cmtt8 "at 7pt" fitted 0.879);
+  fitted scales also try the nearest whole or half point.
+- pkfix-helper's scales include the DVI magnification
+  (`\magnification`), psfix's don't; compare accordingly.

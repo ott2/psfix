@@ -61,3 +61,16 @@ Each TFM is also tried at the scale that best fits the escapements.
 Why: when the true font or size is missing from the candidates, another
 font can otherwise win with a confident margin (seen in fasc6a).  A
 font matched only at such a scale is reported weak.
+
+## 4 Dec 2026: shape comparison is part of Phase 1 (Claude)
+
+Metafont renderings settle metric twins (cmr/cmsl), which are the most
+common error Andras saw, and they raised the share of fonts named with
+confidence from 40% to 81% of the corpus with no confident error
+against ground truth (`notes/matching.md`).  Rendering uses one generic
+mode (ljfour), not the document's mode, and every font is shape-checked,
+including the metric-sure ones (psfix checks its own result).  Renders
+are cached under `$XDG_CACHE_HOME/psfix` (`PSFIX_CACHE` overrides);
+the cache can be deleted at any time.  This moves part of the CLAUDE.md
+Phase 2 into Phase 1; Andras asked for the eyeballing to be automated.
+Page-by-page checking of the output stays in Phase 2.

@@ -62,11 +62,13 @@ class Scored:
     box_cost: float      # ink-box evidence, nats
     dx_exact: int        # glyphs whose escapement is exactly predicted
     dx_error: int        # total escapement error, px
+    shape_cost: float = 0.0   # glyph-shape evidence, nats (see psfix.shape)
+    rendered: bool = False    # whether shape_cost was measured
 
     @property
     def cost(self) -> float:
         """Evidence cost, without the prior."""
-        return self.dx_cost + self.box_cost
+        return self.dx_cost + self.box_cost + self.shape_cost
 
     @property
     def total(self) -> float:
@@ -144,11 +146,14 @@ def _plausible_mags(font: BitmapFont, t: TFM, dpi: float, dvi_mag: int,
     total_dx = sum(abs(g.dx) for g in font.glyphs.values())
     window = 0.03 + 2.0 / max(total_dx, 1)
     near = [m for m in mags if abs(m - best) <= window * best]
-    # The fitted scale itself, so that a font used at an odd size is
-    # still a candidate (at a high prior) rather than silently missing.
-    free = round(best, 3)
-    if free > 0 and not any(abs(m / free - 1) < 0.005 for m in mags):
-        near.append(free)
+    # The fitted scale, and the nearest round size ("at 7pt"), so that a
+    # font used at an odd size is still a candidate (at a high prior)
+    # rather than silently missing.
+    for size in (best * t.design_size, round(best * t.design_size * 2) / 2):
+        free = round(size / t.design_size, 4)
+        if (free > 0 and abs(free / best - 1) <= window
+                and not any(abs(m / free - 1) < 0.002 for m in mags + tuple(near))):
+            near.append(free)
     return near
 
 
@@ -163,14 +168,18 @@ def match_font(font: BitmapFont, tfms: list[TFM], dpi: float, dvi_mag: int = 100
             continue
         for m in _plausible_mags(font, t, dpi, dvi_mag, mags):
             scored.append(_score(font, t, m, dpi, dvi_mag))
-    scored.sort(key=Scored.key)
+    return judge(Match(font, distinct(scored)))
+
+
+def distinct(scored: list[Scored], same=same_shape, keep: int = KEEP_RANKED) -> list[Scored]:
+    """Sort, and keep the best of each group of same-shaped candidates."""
     ranked: list[Scored] = []
-    for s in scored:
-        if not any(same_shape(s.cand, r.cand) for r in ranked):
+    for s in sorted(scored, key=Scored.key):
+        if not any(same(s.cand, r.cand) for r in ranked):
             ranked.append(s)
-            if len(ranked) >= KEEP_RANKED:
+            if len(ranked) >= keep:
                 break
-    return judge(Match(font, ranked))
+    return ranked
 
 
 def judge(match: Match) -> Match:
@@ -184,7 +193,7 @@ def judge(match: Match) -> Match:
     if mean > POOR_MEAN:
         match.status = "none"
         match.reason = f"poor fit (escapements off by {mean:.2f} px on average)"
-    elif best.cand.prior >= PRIOR_FREE:
+    elif mag_prior(best.cand.mag) >= PRIOR_FREE:
         match.status = "weak"
         match.reason = f"fits only at an odd size, {best.cand.size_pt:.2f}pt"
     elif n - best.dx_exact > 1 + 0.1 * n:
@@ -195,7 +204,10 @@ def judge(match: Match) -> Match:
         match.reason = f"margin {match.margin:.1f} over {match.rival.cand if match.rival else 'none'}"
     else:
         match.status = "weak"
-        match.reason = f"{match.rival.cand} fits about as well (margin {match.margin:.1f})"
+        how = "" if match.rival.rendered else ", shape unknown"
+        match.reason = f"{match.rival.cand} fits about as well (margin {match.margin:.1f}{how})"
+    if best.rendered:
+        match.reason += "; shapes compared"
     return match
 
 
