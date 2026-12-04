@@ -112,11 +112,11 @@ dvips), or use freely licensed files.
 | `~/bib/papers/UU-CS-1996-02.ps` | dvips 5.58 (with idraw figures) | no | 600 |
 | `~/bib/papers/85-663.ps` | Digipaper tc2ps (not dvips) | no | n/a |
 | `~/bib/papers/RUU-CS-1992-12.ps` (was `inbox/1992-12.ps.gz`) | dvips 5.519 | no | 600 |
-| `~/bib/inbox/1997-31.ps.gz` | dvips 5.58 | no | 600 |
+| `~/bib/papers/UU-CS-1997-31.ps` (was `inbox/1997-31.ps.gz`) | dvips 5.58 | no | 600 |
 | `~/bib/inbox/Report-609-1998.ps.gz` | dvips(k) 5.86 | yes (15) | 600 |
 | `~/bib/inbox/Report-611-1998.ps.gz` | dvips(k) 5.86 | yes (22) | 600 |
 
-- The two inbox `1992-12` and `1997-31` files are plain PostScript,
+- The old inbox `1992-12` and `1997-31` files were plain PostScript,
   despite the `.gz` in their names.
 - The inbox files may be filed into `~/bib/papers/` at any time, under
   other names.  Look there if they have gone.
