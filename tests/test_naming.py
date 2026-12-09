@@ -9,7 +9,7 @@ from unittest import mock
 from psfix import candidates, cli, dvips, explain, naming
 from psfix.mapping import parse_mapping
 from tests.fixtures import dvips_file, font_def
-from tests.test_match import ROMAN, SANS, SLANTED, font_from
+from tests.test_match import ROMAN, ROMAN9, SANS, SLANTED, font_from
 
 TFMS = {t.name: t for t in (ROMAN, SLANTED, SANS)}
 
@@ -99,6 +99,16 @@ class NamingTest(unittest.TestCase):
             self.assertEqual(calls, [])                                  # for any extended font
             self.name(document((font_from(ROMAN, fid="Fb", bump=(65, 66)), None)))   # weak: searched
             self.assertEqual(calls, ["Fb"])
+
+    @mock.patch.dict(TFMS, {"xr10": ROMAN, "xr9": ROMAN9, "xss10": SANS}, clear=True)
+    def test_sizes_of_sure_fonts_settle_a_small_font(self):
+        one = font_from(ROMAN, codes=[65], fid="Fb")
+        n = self.name(document((one, None)))["Fb"]
+        self.assertEqual(n.status, "weak")                          # xr9 at 9.855pt fits as well
+        names = self.name(document((font_from(SANS, fid="Fa"), None), (one, None)))
+        self.assertEqual((names["Fa"].status, names["Fb"].status), ("sure", "sure"))
+        self.assertEqual(str(names["Fb"].cand), "xr10 @ 1X")
+        self.assertIn("sizes and families of the document's sure fonts", names["Fb"].reason)
 
     def test_least_certain_first(self):
         names = self.name(document((font_from(SANS, fid="Fa"), None), (font_from(ROMAN, fid="Fb"), None)))

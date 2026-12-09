@@ -92,12 +92,17 @@ def main(argv: list[str]) -> int:
     verbose = "-v" in argv
     shapes = "--shapes" in argv
     extended = "--no-extended" not in argv
+    context = "--no-context" not in argv
     paths = [Path(a) for a in argv if not a.startswith("-")]
     tfms = candidates.tfm_set()
     print(f"{len(tfms)} candidate TFMs", file=sys.stderr)
-    tot: Counter = Counter()
+    main_tot: Counter = Counter()
+    drafts_tot: Counter = Counter()
     t0 = time.time()
     for path in paths:
+        # Knuth's fascicle drafts are extreme cases (66 fonts, scripts
+        # nobody has); they are counted apart (Andras, 9 Dec 2026).
+        tot = drafts_tot if path.name.startswith("fasc") else main_tot
         try:
             f = dvips.read(path)
         except dvips.NotDvipsError as e:
@@ -107,8 +112,19 @@ def main(argv: list[str]) -> int:
         hints = read_hints(path) or {}
         dpi = f.resolution[0]
         lines = []
+        first = {font.key: naming.guess(font, f, tfms, shapes=shapes, extended=extended)
+                 for font in f.fonts}
         for font in f.fonts:
-            m = naming.guess(font, f, tfms, shapes=shapes, extended=extended)
+            m = first[font.key]
+            if context and m.status != "sure":
+                # As naming.name_fonts does: again, with the sizes of the
+                # document's sure fonts.
+                sure = [o.best.cand for k, o in first.items()
+                        if k != font.key and o.status == "sure" and o.best]
+                if sure:
+                    ctx = candidates.Context(tuple(sorted({c.size_pt for c in sure})),
+                                             frozenset(candidates.family_of(c.name) for c in sure))
+                    m = naming.guess(font, f, tfms, shapes=shapes, extended=extended, context=ctx)
             tot["fonts"] += 1
             tot[m.status] += 1
             b = m.best
@@ -157,8 +173,12 @@ def main(argv: list[str]) -> int:
               + (", comments" if f.has_comments else ""))
         print("\n".join(lines)) if lines else None
     print(f"\n{time.time() - t0:.1f}s")
-    for k in sorted(tot):
-        print(f"  {k}: {tot[k]}")
+    for k in sorted(main_tot):
+        print(f"  {k}: {main_tot[k]}")
+    if drafts_tot:
+        print("Knuth's drafts (fasc*), apart:")
+        for k in sorted(drafts_tot):
+            print(f"  {k}: {drafts_tot[k]}")
     return 0
 
 

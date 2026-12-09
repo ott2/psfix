@@ -104,7 +104,8 @@ def _from_comment(font: BitmapFont) -> Naming:
 
 def guess(font: BitmapFont, dvi: DvipsFile, tfms: list, *, shapes: bool = True,
           cache: Path | None = None, prefer: tuple[float, ...] = (),
-          exclude: tuple[str, ...] = (), extended: bool = True) -> Match:
+          exclude: tuple[str, ...] = (), extended: bool = True,
+          context: candidates.Context = candidates.Context()) -> Match:
     """Name one font from the evidence: the default candidates first, then,
     only if they don't explain it, the extended set (psfix.profile).
 
@@ -115,15 +116,19 @@ def guess(font: BitmapFont, dvi: DvipsFile, tfms: list, *, shapes: bool = True,
     Computer Modern) that fit by chance and cast doubt on it.  And every extended
     candidate costs at least ``PRIOR_EXTENDED`` nats, so when the best
     default costs less than that minus the margin, none could be a rival.
+
+    ``context`` holds the sizes and families of the document's other sure
+    fonts; a candidate at a size or of a family not among them costs
+    ``PRIOR_OFF_CONTEXT`` or ``PRIOR_NEW_FAMILY``.
     """
     dpi = dvi.resolution[0]
 
     def run(pool) -> Match:
-        m = match.match_font(font, pool, dpi, dvi.mag, prefer=prefer)
+        m = match.match_font(font, pool, dpi, dvi.mag, prefer=prefer, context=context)
         return shape.refine(m, dvi.compressed, dpi, dvi.mag, cache) if shapes else m
 
     def by_shape(why: str) -> Match:
-        return shape.by_shape(font, tfms, dvi.compressed, dpi, dvi.mag, cache, why)
+        return shape.by_shape(font, tfms, dvi.compressed, dpi, dvi.mag, cache, why, context=context)
 
     why = shape.unusable_escapements(font)
     if why and shapes:
@@ -148,6 +153,14 @@ def name_fonts(dvi: DvipsFile, mapping: Mapping | None = None, *, shapes: bool =
     mapping = mapping or Mapping()
     tfms = None
     out = []
+
+    def guess_one(font, context=candidates.Context()):
+        nonlocal tfms
+        if tfms is None:
+            tfms = candidates.tfm_set(mapping.include, mapping.exclude)
+        return guess(font, dvi, tfms, shapes=shapes, cache=cache, prefer=mapping.magnifications,
+                     exclude=mapping.exclude, extended=extended, context=context)
+
     for font in dvi.fonts:
         spec = mapping.fonts.get(font.key)
         if spec is not None:
@@ -157,17 +170,35 @@ def name_fonts(dvi: DvipsFile, mapping: Mapping | None = None, *, shapes: bool =
             if n is None or n.cand is None:
                 # No comment, or it names a font that is not installed:
                 # guess an installed font that draws the same characters.
-                if tfms is None:
-                    tfms = candidates.tfm_set(mapping.include, mapping.exclude)
-                m = guess(font, dvi, tfms, shapes=shapes, cache=cache, prefer=mapping.magnifications,
-                          exclude=mapping.exclude, extended=extended)
+                m = guess_one(font)
                 reason = m.reason if n is None else f"{n.reason}; guessed instead: {m.reason}"
                 n = Naming(font, "guess", m.status, m.best.cand if m.best else None, m, reason,
                            missing=font.comment.tfm if n is not None else "")
+        out.append(n)
+    out = [_in_context(n, out, guess_one) for n in out]
+    for n in out:
         n.accepted = accept_weak and n.status == "weak"
         n.notes = explain.notes(n)
-        out.append(n)
     return out
+
+
+def _in_context(n: Naming, names: list[Naming], guess_one) -> Naming:
+    """Guess a font that is not sure again, now knowing the sizes and
+    families of the document's sure fonts (``candidates.Context``)."""
+    if n.source != "guess" or n.status == "sure":
+        return n
+    sure = [o.cand for o in names if o is not n and o.cand is not None and o.status == "sure"]
+    if not sure:
+        return n
+    m = guess_one(n.font, candidates.Context(tuple(sorted({c.size_pt for c in sure})),
+                                             frozenset(candidates.family_of(c.name) for c in sure)))
+    if m.status == n.status and (m.best and m.best.cand) == n.cand:
+        return n
+    reason = m.reason + "; weighed by the sizes and families of the document's sure fonts"
+    if n.missing:
+        reason = f"dvips named {n.missing}, but its TFM is not installed; guessed instead: {reason}"
+    return Naming(n.font, "guess", m.status, m.best.cand if m.best else None, m, reason,
+                  missing=n.missing)
 
 
 ORDER = {"none": 0, "weak": 1, "keep": 2, "sure": 3}

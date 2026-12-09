@@ -321,3 +321,37 @@ After the shape-only fallback, eval23 against eval20: none 28 → 13 (11
 to sure, 4 to weak; no other status changed).  Ground truth: 153 right,
 3 equivalent, 2 stand-ins (lhwnr8 as wncyr10, arab8 as omsea1), 2 right
 but weak, 8 unnamed (the fonts nobody has), and none wrong.
+
+## 9 Dec 2026: context priors (Claude, for Andras)
+
+Corpus without Knuth's drafts (2240 fonts; eval23 to eval25):
+
+| | before | sizes | sizes and families |
+|---|---|---|---|
+| sure | 2051 | 2109 | 2130 |
+| weak | 183 | 131 | 110 |
+
+Ground truth (Report-609, Report-611) is unchanged: 101 right and sure,
+1 right but weak, none wrong.  Against Andras's hints: agree and sure
+158 to 165, kept fonts now named 68 to 76, and 9 new sure disagreements.
+All 9 were rendered: in 8, psfix's choice draws the original better than
+the hint (for example average `Fl`: cmsy6, r 0.04, against cmsy9, r
+0.17; conn `Fa`: cmmi10, r 0.17, against cmti8, r 0.26).  thesis `Fc`
+(capital F and S) is a tie: cmcsc10 at 10.95pt r 0.125, cmr8 at 11.2pt
+r 0.122; the document's 10.95pt size decided it.
+
+Six fonts changed name as well as status, all to more plausible names
+(bt-acc-cc `Fu` cmmi10 at 1.1X instead of a fitted cmmi12 at 0.9367X;
+counting `Fi` cmex10 instead of md-chb7v; Domains_a4 `Fa` msam10 at 1X
+instead of msam8 at 1.2X).
+
+Seven fonts (cmr6 at 1X against cmr5 at 1.095X, 2-3 characters) are
+weak at margin 2.9: evidence 0.4 plus the size prior 2.5.  They looked
+sure with the size prior alone only because cmr5 at 1.095X had fallen
+out of the 40 candidates kept for the shape stage; the prior was not
+tuned to push them over.
+
+What is left (110 weak): 32 are a choice between two families the
+document both uses (cmsy against cmbsy, cmr against cmbx) at the same
+size, where context cannot help; the rest are spread thinly.  Only 13
+have glyphs identical to a sure font in another document.

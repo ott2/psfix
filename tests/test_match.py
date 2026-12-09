@@ -33,6 +33,8 @@ ROMAN = tfm("xr10", 10.0, WIDTHS_A)
 SLANTED = tfm("xsl10", 10.0, WIDTHS_A)            # a metric twin of ROMAN
 SANS = tfm("xss10", 10.0, WIDTHS_B)
 ROMAN12 = tfm("xr12", 12.0, {c: w * 0.97 for c, w in WIDTHS_A.items()})
+# xr9 at \magstephalf (9.855pt) has exactly xr10's escapements and ink.
+ROMAN9 = tfm("xr9", 9.0, {c: w * 10 / 9.855 for c, w in WIDTHS_A.items()}, height=0.7 * 10 / 9.855)
 
 
 class MatchTest(unittest.TestCase):
@@ -112,6 +114,43 @@ class CandidateTest(unittest.TestCase):
         self.assertTrue(match.same_shape(a, candidates.Candidate(ROMAN, 1.1)))
         self.assertFalse(match.same_shape(a, candidates.Candidate(ROMAN, 1.2)))
         self.assertFalse(match.same_shape(a, candidates.Candidate(SLANTED, 1.095)))
+
+
+class ContextTest(unittest.TestCase):
+    """The prior for sizes the document's sure fonts use (PRIOR_OFF_CONTEXT)."""
+
+    def test_in_context(self):
+        self.assertTrue(candidates.in_context(10.95, (10.9545,)))
+        self.assertFalse(candidates.in_context(9.855, (10.0, 7.0)))
+        self.assertTrue(candidates.in_context(9.855, ()))      # nothing known: no penalty
+
+    def test_family(self):
+        self.assertEqual([candidates.family_of(n) for n in ("cmbsy10", "ecrb0600", "md-chb7v", "line10")],
+                         ["cmbsy", "ecrb", "md-chb", "line"])
+        ctx = candidates.Context((10.0,), frozenset({"cmr", "cmsy"}))
+        self.assertFalse(ctx.off_family("cmsy6"))
+        self.assertTrue(ctx.off_family("cmbsy5"))
+        self.assertFalse(candidates.Context().off_family("cmbsy5"))
+
+    def test_a_family_the_document_uses_wins_a_tie(self):
+        m = match.match_font(font_from(ROMAN), [ROMAN, SLANTED], DPI)
+        self.assertEqual(m.status, "weak")
+        m = match.match_font(font_from(ROMAN), [ROMAN, SLANTED], DPI,
+                             context=candidates.Context((10.0,), frozenset({"xsl"})))
+        self.assertEqual((str(m.best.cand), m.status), ("xsl10 @ 1X", "weak"))   # 2 nats: not sure alone
+
+    def test_neighbouring_size_is_weak_without_context(self):
+        m = match.match_font(font_from(ROMAN, codes=[65]), [ROMAN, ROMAN9], DPI)
+        self.assertEqual((str(m.best.cand), m.status), ("xr10 @ 1X", "weak"))
+        self.assertEqual(str(m.rival.cand), "xr9 @ 1.095X")
+
+    def test_the_documents_sizes_settle_it(self):
+        m = match.match_font(font_from(ROMAN, codes=[65]), [ROMAN, ROMAN9], DPI,
+                             context=candidates.Context((7.0, 10.0)))
+        self.assertEqual((str(m.best.cand), m.status), ("xr10 @ 1X", "sure"))
+        m = match.match_font(font_from(ROMAN, codes=[65]), [ROMAN, ROMAN9], DPI,
+                             context=candidates.Context((9.855,)))
+        self.assertEqual(str(m.best.cand), "xr9 @ 1.095X")
 
 
 if __name__ == "__main__":

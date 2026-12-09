@@ -219,7 +219,8 @@ def unusable_escapements(font) -> str | None:
 
 
 def by_shape(font, tfms, compressed: bool, dpi: float, dvi_mag: int = 1000,
-             cache: Path | None = None, why: str = "", renderer=render.render) -> Match:
+             cache: Path | None = None, why: str = "", renderer=render.render,
+             context: candidates.Context = candidates.Context()) -> Match:
     """Name a font by its glyph shapes alone, for when its escapements are
     unusable: all 0 (overlay fonts), or fitting no font (some 1990s msbm
     bitmaps advance one pixel more per character code; their shapes are
@@ -243,7 +244,7 @@ def by_shape(font, tfms, compressed: bool, dpi: float, dvi_mag: int = 1000,
         mags = {m for m in candidates.all_mags() if abs(m / est - 1) <= SHAPE_ONLY_WINDOW}
         mags.add(round(est, 4))
         for m in sorted(mags):
-            s = _score(font, t, m, dpi, dvi_mag)
+            s = _score(font, t, m, dpi, dvi_mag, context=context)
             # Escapements carry no evidence here: count them as fitting.
             scored.append(replace(s, dx_cost=0.0, dx_exact=len(font.glyphs), dx_error=0))
     if not scored:

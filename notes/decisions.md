@@ -190,3 +190,35 @@ web, with sources and inferences marked) and by situation (zero
 escapements, escapements that fit nothing, no Type 1 version, named by
 dvips but not installed).  The report prints them grouped by note, and
 the starter map puts them as comments above each entry.
+
+## 9 Dec 2026: the document's own fonts as context (Claude, prompted by Andras)
+
+Andras asked whether the work he did by hand on fonts of a few
+characters (printing old and new glyphs side by side, then guessing)
+could be stored and reused.  Two kinds of store were measured on the
+corpus:
+
+- **Exact glyphs seen before** (a store of bitmap fingerprints from
+  fonts named elsewhere): leaving each document out, only 17 of the 183
+  weak fonts had every glyph identical to a sure font in another
+  document, and some of those are dots and bars that many fonts draw
+  alike.  Old documents come from too many modes and resolutions.  Not
+  built; see `improvements.md`.
+- **What a person reads from the rest of the document**, which is what
+  most of the hand-made overrides encode: a footnote dagger in a 10pt
+  paper is cmsy8, because the paper's other fonts come in 10, 8, 7 and
+  5 points.  Built in, as two priors (`candidates.Context`), used in a
+  second pass over the fonts that are not sure after the first:
+  - a size (design size x magnification) that none of the document's
+    sure fonts uses costs 2.5 nats (measured 3.0: of sure fonts of 1-3
+    characters, 84% are at a size used elsewhere, of their closest
+    rivals 20%);
+  - a family that none of them uses costs 2.0 nats (measured 2.8: 81%
+    against 21%), rounded down further because the two overlap.
+
+  Neither applies when nothing in the document is sure.  Fonts that are
+  sure after the first pass are not revisited: they already look right.
+
+Knuth's fascicle drafts (fasc5a, fasc6a) are counted apart in the
+evaluation from now on (Andras): they are working drafts with scripts
+nobody has, not the papers and reports psfix is for.

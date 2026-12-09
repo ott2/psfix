@@ -30,7 +30,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from .candidates import PRIOR_FREE, Candidate, all_mags, mag_prior
+from .candidates import PRIOR_FREE, Candidate, Context, all_mags, mag_prior
 from .dvips import BitmapFont
 from .tfm import TFM
 
@@ -121,7 +121,7 @@ def pk_resolution(dpi: float, dvi_mag: int, mag: float) -> int:
 
 
 def _score(font: BitmapFont, t: TFM, mag: float, dpi: float, dvi_mag: int,
-           preferred: bool = False) -> Scored:
+           preferred: bool = False, context: Context = Context()) -> Scored:
     ppu = pk_resolution(dpi, dvi_mag, mag) / 72.27 * t.design_size   # pixels per design unit
     dxc = boxc = 0.0
     exact = err = 0
@@ -134,7 +134,8 @@ def _score(font: BitmapFont, t: TFM, mag: float, dpi: float, dvi_mag: int,
         top = t.heights.get(g.code, 0.0) * ppu
         bottom = t.depths.get(g.code, 0.0) * ppu
         boxc += box_cost(g.voff - top) + box_cost((g.height - g.voff) - bottom)
-    return Scored(Candidate(t, mag, preferred), dxc, boxc, exact, err)
+    cand = Candidate(t, mag, preferred, context.off_size(t.design_size * mag), context.off_family(t.name))
+    return Scored(cand, dxc, boxc, exact, err)
 
 
 def _plausible_mags(font: BitmapFont, t: TFM, dpi: float, dvi_mag: int,
@@ -162,7 +163,7 @@ def _plausible_mags(font: BitmapFont, t: TFM, dpi: float, dvi_mag: int,
 
 def score_all(font: BitmapFont, tfms: list[TFM], dpi: float, dvi_mag: int = 1000,
               mags: tuple[float, ...] | None = None, prefer: tuple[float, ...] = (),
-              fit: bool = True) -> list[Scored]:
+              fit: bool = True, context: Context = Context()) -> list[Scored]:
     """Every plausible (TFM, magnification) for the font, scored.  With
     ``fit`` false, exactly ``mags`` are tried (no fitted scales)."""
     base = all_mags() if mags is None else mags
@@ -174,14 +175,17 @@ def score_all(font: BitmapFont, tfms: list[TFM], dpi: float, dvi_mag: int = 1000
             continue
         tried = _plausible_mags(font, t, dpi, dvi_mag, mags) if fit else list(mags)
         for m in tried:
-            scored.append(_score(font, t, m, dpi, dvi_mag, preferred=m in prefer))
+            scored.append(_score(font, t, m, dpi, dvi_mag, preferred=m in prefer, context=context))
     return scored
 
 
 def match_font(font: BitmapFont, tfms: list[TFM], dpi: float, dvi_mag: int = 1000,
-               mags: tuple[float, ...] | None = None, prefer: tuple[float, ...] = ()) -> Match:
-    """Rank candidates for one font by metric evidence, and judge confidence."""
-    return judge(Match(font, distinct(score_all(font, tfms, dpi, dvi_mag, mags, prefer))))
+               mags: tuple[float, ...] | None = None, prefer: tuple[float, ...] = (),
+               context: Context = Context()) -> Match:
+    """Rank candidates for one font by metric evidence, and judge confidence.
+    ``context``: what the document's sure fonts say (``candidates.Context``)."""
+    return judge(Match(font, distinct(score_all(font, tfms, dpi, dvi_mag, mags, prefer,
+                                                context=context))))
 
 
 def distinct(scored: list[Scored], same=same_shape, keep: int = KEEP_RANKED) -> list[Scored]:

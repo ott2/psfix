@@ -21,9 +21,18 @@
   files exactly; older files are a few pixels off.  Finding the mode
   once per document (from fonts already sure) would make the shape
   evidence sharper, e.g. for 1996-02 `Fb`.
-- **Context prior.**  A family already named with confidence elsewhere in
-  the document (cmr at 11pt) makes its relatives likelier for the small
-  fonts.  A per-document prior would help one- and two-character fonts.
+- **A store of confirmed bitmaps.**  Record the glyph fingerprints
+  (resolution, code, escapement, a hash of the bitmap) of every font a
+  user confirms in a mapping file, and name the same bitmaps the same
+  way in later documents.  Measured on the corpus across documents, it
+  would settle only about 13 of 110 weak fonts, but within one report
+  series (one site, one printer mode) recurrence should be higher;
+  untested.  Hashes only, so a store from Andras's corpus could be
+  shipped (his call: it derives from private files).
+- **Context beyond sizes and families.**  The context priors
+  (decisions.md) leave cmsy against cmbsy at the same size undecided.
+  Whether the document uses bold math elsewhere (cmmib, cmbsy at other
+  sizes) is the natural next piece of evidence.
 - **Vector glyphs for fonts with no Type 1.**  52 of the 245 default
   candidates (bbm, the icm fonts) and chess have Metafont sources but
   no Type 1 in TeX Live, so naming them does not remove the bitmap.

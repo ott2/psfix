@@ -8,9 +8,10 @@ because nobody thought to list them.
 from __future__ import annotations
 
 import fnmatch
+import re
 import functools
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import tfm as tfm_mod
@@ -57,6 +58,51 @@ PRIOR_RARE_FAMILY = 0.5
 # nats less likely than a default one.  Rounded down, since 1% is a guess.
 PRIOR_EXTENDED = 7.0
 
+# A size (design size x magnification, in points) that none of the
+# document's sure fonts uses.  Documents come in sets of sizes (10pt
+# text, 7pt and 5pt scripts, 8pt footnotes), shared across families.
+# Measured on the corpus (eval23, Knuth's drafts left out): of the sure
+# fonts of 1-3 characters, 84% are at a size another sure font in the
+# same document uses; of their closest rivals, 20%.  So a candidate at an
+# unused size is ln(0.84/0.20) + ln(0.80/0.16) = 3.0 nats less likely.
+# Rounded down: the weak fonts, where it matters, are where the estimate
+# is least tested.
+PRIOR_OFF_CONTEXT = 2.5
+CONTEXT_TOLERANCE = 0.003   # relative; 10.95pt and 10.9545pt are one size
+
+# A family (the name without its size: cmbsy, euex) that none of the
+# document's sure fonts uses.  Same corpus: of the sure fonts of 1-3
+# characters whose closest rival is another family, 81% are of a family
+# used elsewhere in the document; of the rivals, 21%: ln(0.81/0.21) +
+# ln(0.79/0.19) = 2.8 nats.  Rounded down further than the size prior,
+# because the two overlap (a font at a used size is often of a used
+# family).
+PRIOR_NEW_FAMILY = 2.0
+
+
+def in_context(size_pt: float, sizes: tuple[float, ...]) -> bool:
+    """Whether a size is among the document's sizes (always, if none known)."""
+    return not sizes or any(abs(size_pt - s) <= CONTEXT_TOLERANCE * s for s in sizes)
+
+
+def family_of(name: str) -> str:
+    """cmbsy10 -> cmbsy, ecrb0600 -> ecrb, md-chb7v -> md-chb."""
+    return re.sub(r"\d+[a-z]?$", "", name) or name
+
+
+@dataclass(frozen=True)
+class Context:
+    """What the document's sure fonts say about the others: their sizes in
+    points and their families.  Empty: nothing known, no prior."""
+    sizes: tuple[float, ...] = ()
+    families: frozenset[str] = frozenset()
+
+    def off_size(self, size_pt: float) -> bool:
+        return not in_context(size_pt, self.sizes)
+
+    def off_family(self, name: str) -> bool:
+        return bool(self.families) and family_of(name) not in self.families
+
 
 def family(name: str) -> str:
     return name.rstrip("0123456789")
@@ -79,6 +125,8 @@ class Candidate:
     tfm: TFM
     mag: float
     preferred: bool = False      # a magnification the user named as likeliest
+    off_context: bool = field(default=False, compare=False)   # a size the document uses nowhere else
+    new_family: bool = field(default=False, compare=False)    # a family the document uses nowhere else
 
     @property
     def name(self) -> str:
@@ -91,7 +139,9 @@ class Candidate:
     @property
     def prior(self) -> float:
         tier = PRIOR_EXTENDED if self.tfm.extended else family_prior(self.name)
-        return (0.0 if self.preferred else mag_prior(self.mag)) + tier
+        return ((0.0 if self.preferred else mag_prior(self.mag)) + tier
+                + (PRIOR_OFF_CONTEXT if self.off_context else 0.0)
+                + (PRIOR_NEW_FAMILY if self.new_family else 0.0))
 
     def __str__(self) -> str:
         return f"{self.name} @ {self.mag:g}X"
