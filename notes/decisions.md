@@ -222,3 +222,27 @@ corpus:
 Knuth's fascicle drafts (fasc5a, fasc6a) are counted apart in the
 evaluation from now on (Andras): they are working drafts with scripts
 nobody has, not the papers and reports psfix is for.
+
+## 9 Dec 2026: fewer fonts in the PDF, among look-alikes only (Andras, Claude)
+
+Andras: all else equal, prefer cmrN already in the document to a new
+family or a new cmrM, though this sometimes points the wrong way.
+Measured as evidence of which font was used, it is weak: a sure font of
+1-3 characters reuses a TFM of the document in 21% of cases, its closest
+rival in 15% (about 0.4 nats; script-size math fonts are seldom used
+elsewhere).  So it is not a prior.  It is applied where "all else equal"
+holds: among look-alikes (candidates that draw the characters used
+alike, within the margin), a TFM the document's sure fonts already use
+is chosen (`naming.reuse`, `naming.fewer_fonts`).  The output is the
+same and the PDF has one font fewer.  Status and margin are unchanged.
+
+Limits, each from a case in the corpus:
+
+- **Same size, within 2%.**  Look-alikes are judged at the document's
+  resolution, but the PDF draws the vector font at its size: cmsy7 at
+  1.095X for cmsy8 would print 4% smaller (degree `Fw`, where cmsy8 was
+  also Andras's choice).  cmmi10 at 0.9X for cmmi9 is the intended case.
+- **Not to a fitted scale** (lasy10 at 0.8142X for lasy8).
+- **One font at a time, smallest first**, each seeing the renames before
+  it: otherwise two fonts can swap TFMs and save nothing
+  (purelyFunctional: cmtt9 and cmtt10).

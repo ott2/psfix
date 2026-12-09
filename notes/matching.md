@@ -355,3 +355,13 @@ What is left (110 weak): 32 are a choice between two families the
 document both uses (cmsy against cmbsy, cmr against cmbx) at the same
 size, where context cannot help; the rest are spread thinly.  Only 13
 have glyphs identical to a sure font in another document.
+
+## 9 Dec 2026: fewer fonts (Claude, for Andras)
+
+With look-alikes renamed to a TFM the document already uses (eval28),
+12 fonts change name, none changes status, and ground truth is
+unchanged.  Against Andras's hints, one agreement becomes a
+disagreement: purelyFunctional `Fm`, cmmi10 at 0.9X for his cmmi9 (both
+9pt; this is the rule working as intended).  Before the limits in
+decisions.md, 40 fonts were renamed and 6 agreements were lost, mostly
+to look-alikes at another size.

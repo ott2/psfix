@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from psfix import candidates, cli, dvips, explain, naming
+from psfix import candidates, cli, dvips, explain, match, naming
 from psfix.mapping import parse_mapping
 from tests.fixtures import dvips_file, font_def
 from tests.test_match import ROMAN, ROMAN9, SANS, SLANTED, font_from
@@ -24,6 +24,34 @@ def fake_set(include=(), exclude=(), dirs=()):
 
 def document(*fonts_and_comments) -> bytes:
     return dvips_file("\n".join(font_def(f, c) for f, c in fonts_and_comments))
+
+
+class ReuseTest(unittest.TestCase):
+    def test_no_swaps(self):
+        small, large = font_from(ROMAN9, 1.095, codes=[65], fid="Fa"), font_from(ROMAN, fid="Fb")
+        a = match.Match(small, [self.scored(ROMAN9, 1.095, 1.0)], "sure", alike=[self.scored(ROMAN, 1.0, 1.2)])
+        b = match.Match(large, [self.scored(ROMAN, 1.0, 1.0)], "sure", alike=[self.scored(ROMAN9, 1.095, 1.2)])
+        alts = naming.fewer_fonts([(small, a, "xr9", True), (large, b, "xr10", True)])
+        self.assertEqual([str(x.cand) if x else None for x in alts], ["xr10 @ 1X", None])
+
+    """Among look-alikes, a TFM the document already uses (Andras)."""
+
+    def scored(self, t, mag, total):
+        return match.Scored(candidates.Candidate(t, mag), total, 0.0, 1, 0)
+
+    def test_reuse(self):
+        best = self.scored(ROMAN9, 1.095, 1.0)              # xr9 at 9.855pt
+        alike = self.scored(ROMAN, 1.0, 1.4)                # xr10 at 10pt draws the same
+        m = match.Match(font_from(ROMAN, codes=[65]), [best], "sure", alike=[alike])
+        self.assertIs(naming.reuse(m, {"xr10", "xss10"}), alike)
+        self.assertIsNone(naming.reuse(m, {"xss10"}))            # xr10 not used either
+        self.assertIsNone(naming.reuse(m, {"xr9", "xr10"}))      # the best's TFM is used already
+        self.assertIsNone(naming.reuse(match.Match(m.font, [best], "sure"), {"xr10"}))   # no look-alike
+        fitted = self.scored(ROMAN, 0.9855, 1.2)            # same size, but a fitted scale
+        self.assertIsNone(naming.reuse(match.Match(m.font, [best], "sure", alike=[fitted]), {"xr10"}))
+        far = self.scored(ROMAN, 0.9, 1.2)                  # xr10 at 9pt: 9% smaller in the PDF
+        m = match.Match(m.font, [best], "sure", alike=[far])
+        self.assertIsNone(naming.reuse(m, {"xr10"}))
 
 
 @mock.patch.object(candidates, "find_tfms", fake_find)

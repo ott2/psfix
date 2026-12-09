@@ -86,6 +86,10 @@ class Match:
     reason: str = ""
     kind: str = ""           # which rule set the status: see judge()
     fit: float | None = None  # the best's mean shape difference r, if drawn (psfix.shape)
+    # Drawn candidates that draw the characters used like the best (mean r
+    # under shape.LOOKALIKE between them) and fit nearly as well: the same
+    # output under another name.
+    alike: list[Scored] = field(default_factory=list)
 
     @property
     def best(self) -> Scored | None:

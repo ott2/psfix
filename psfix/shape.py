@@ -206,8 +206,9 @@ def refine(match: Match, compressed: bool, dpi: float, dvi_mag: int = 1000,
         result.reason = result.reason.replace("; shapes compared", "") + f", but shapes match (mean r {fit:.2f})"
     looks = [s for s in new if s.rendered and not same_shape(s.cand, best.cand)
              and s.total < best.total + SURE_MARGIN and same(best.cand, s.cand)]
+    result.alike = sorted(looks, key=Scored.key)
     if looks and result.status == "sure":
-        result.reason += f"; {min(looks, key=Scored.key).cand} looks the same"
+        result.reason += f"; {result.alike[0].cand} looks the same"
     return result
 
 

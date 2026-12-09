@@ -81,8 +81,8 @@ def installed(name: str) -> bool:
     return bool(candidates.find_tfms(name)) or (p is not None and name in p)
 
 
-def describe(m: match.Match) -> str:
-    b = m.best
+def describe(m: match.Match, b=None) -> str:
+    b = b or m.best
     if b is None:
         return "-"
     return f"{b.cand} ({b.dx_exact}/{len(m.font.glyphs)} dx)"
@@ -114,6 +114,7 @@ def main(argv: list[str]) -> int:
         lines = []
         first = {font.key: naming.guess(font, f, tfms, shapes=shapes, extended=extended)
                  for font in f.fonts}
+        final = {}
         for font in f.fonts:
             m = first[font.key]
             if context and m.status != "sure":
@@ -125,9 +126,19 @@ def main(argv: list[str]) -> int:
                     ctx = candidates.Context(tuple(sorted({c.size_pt for c in sure})),
                                              frozenset(candidates.family_of(c.name) for c in sure))
                     m = naming.guess(font, f, tfms, shapes=shapes, extended=extended, context=ctx)
+            final[font.key] = m
+        # As naming.name_fonts does: a look-alike whose TFM the document's
+        # sure fonts already use.
+        alts = dict(zip(final, naming.fewer_fonts(
+            [(font, m, m.best.cand.name if m.best else None, m.status == "sure")
+             for font, m in zip(f.fonts, final.values())]))) if context else {}
+        for font in f.fonts:
+            m = final[font.key]
+            b = alts.get(font.key) or m.best
+            if b is not m.best:
+                tot["renamed to a TFM already used"] += 1
             tot["fonts"] += 1
             tot[m.status] += 1
-            b = m.best
             verdict = ""
             if font.comment:
                 c = font.comment
@@ -167,7 +178,7 @@ def main(argv: list[str]) -> int:
             if verbose or "WRONG" in verdict or "DISAGREE" in verdict or (
                     m.status != "sure" and "agree" not in verdict and "right" not in verdict
                     and "equivalent" not in verdict):
-                lines.append(f"  {font.key:8} n={len(font.glyphs):3} {describe(m):36} "
+                lines.append(f"  {font.key:8} n={len(font.glyphs):3} {describe(m, b):36} "
                              f"{m.status:4} {verdict}  {m.reason}")
         print(f"{path.name}: {len(f.fonts)} fonts, {dpi} dpi, mag {f.mag}"
               + (", comments" if f.has_comments else ""))

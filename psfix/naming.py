@@ -176,9 +176,73 @@ def name_fonts(dvi: DvipsFile, mapping: Mapping | None = None, *, shapes: bool =
                            missing=font.comment.tfm if n is not None else "")
         out.append(n)
     out = [_in_context(n, out, guess_one) for n in out]
+    out = _fewer_fonts(out)
     for n in out:
         n.accepted = accept_weak and n.status == "weak"
         n.notes = explain.notes(n)
+    return out
+
+
+# A renamed font must keep its size: look-alikes are judged at the
+# document's resolution, but the PDF draws the vector font at its size,
+# and cmsy7 at 1.095X for cmsy8 would print 4% smaller.  cmsy9 at 1.095X
+# and cmsy10 are 1.5% apart.
+REUSE_SIZE_TOLERANCE = 0.02
+
+
+def reuse(m: Match, used: set[str] | frozenset[str]):
+    """A look-alike of the best candidate, at the same size, whose TFM the
+    document already uses, when the best's TFM is not used: the same
+    output with one font fewer in the PDF (Andras: all else equal, prefer
+    cmr10 at 0.9X to adding cmr9).  None if there is no such look-alike.
+
+    Only among look-alikes, not as a prior: measured on the corpus, a
+    font of 1-3 characters reuses a TFM of the document in 21% of cases,
+    its closest rival in 15% (about 0.4 nats), so as evidence of which
+    font was used it is weak and often points the wrong way.
+    """
+    if m.best is None or m.best.cand.name in used:
+        return None
+    size = m.best.cand.size_pt
+    fitted = candidates.mag_prior(m.best.cand.mag) >= candidates.PRIOR_FREE
+    alt = [s for s in m.alike if s.cand.name in used
+           and abs(s.cand.size_pt / size - 1) <= REUSE_SIZE_TOLERANCE
+           # not to a fitted scale (lasy10 at 0.8142X for lasy8)
+           and (fitted or candidates.mag_prior(s.cand.mag) < candidates.PRIOR_FREE)]
+    return min(alt, key=lambda s: s.key()) if alt else None
+
+
+def fewer_fonts(fonts: list[tuple[BitmapFont, Match | None, str | None, bool]]) -> list:
+    """For each (font, its match or None, its TFM name or None, whether it
+    will be substituted), the look-alike to name it by instead (``reuse``),
+    or None.  Fonts are taken smallest first, each seeing the renames before
+    it, so that two fonts never swap names (purelyFunctional: cmtt9 and
+    cmtt10 at 9pt and 11pt), and a large font's well-evidenced name is the
+    one a small font adopts.
+    """
+    names = [name for _, _, name, _ in fonts]
+    out: list = [None] * len(fonts)
+    for i in sorted(range(len(fonts)), key=lambda i: (len(fonts[i][0].glyphs), i)):
+        m = fonts[i][1]
+        if m is None:
+            continue
+        used = {names[j] for j, (_, _, _, sub) in enumerate(fonts) if j != i and sub and names[j]}
+        alt = reuse(m, used)
+        if alt is not None:
+            out[i], names[i] = alt, alt.cand.name
+    return out
+
+
+def _fewer_fonts(names: list[Naming]) -> list[Naming]:
+    alts = fewer_fonts([(n.font, n.match if n.source == "guess" else None,
+                         n.cand.name if n.cand else None, n.substitute) for n in names])
+    out = []
+    for n, alt in zip(names, alts):
+        if alt is not None:
+            reason = (f"{n.reason}; named {alt.cand} rather than {n.cand}, which draws the "
+                      f"same: the document already uses {alt.cand.name}")
+            n = Naming(n.font, n.source, n.status, alt.cand, n.match, reason, missing=n.missing)
+        out.append(n)
     return out
 
 

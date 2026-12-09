@@ -33,7 +33,9 @@ substitution will look right: the best candidate's shapes match and no
 different-looking candidate fits nearly as well.  A font left in doubt
 is weighed again against the rest of the document: a size or family
 that none of its sure fonts uses is less likely (a dagger in a 10pt
-paper is cmsy at 10, 8, 7 or 5 points).  Only sure fonts will
+paper is cmsy at 10, 8, 7 or 5 points).  Where two fonts at the same
+size draw the characters alike, the one the document already uses is
+named, so the PDF has fewer fonts.  Only sure fonts will
 be replaced; weak guesses are flagged.  Where a font stays a bitmap for
 a known reason (a font with no Type 1 version, such as blackboard bold
 bbm or chess; a font that is not in TeX Live; an overlay font), the
