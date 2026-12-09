@@ -1,5 +1,14 @@
 # Ideas for later
 
+- **CTAN and TeX Live packaging** (Andras: psfix belongs beside pkfix
+  and pkfix-helper).  A TeX installation can be assumed, but not Python:
+  TeX Live on Windows does not bundle it, so the README should say
+  so, and the scripts should keep to the standard library.  TeX Live
+  installs scripts under `texmf-dist/scripts/<pkg>/` with a link in
+  `bin/`; psfix's entry point should run from there without
+  `pip install`.  CTAN wants a README, a licence statement (MIT is
+  accepted) and, ideally, a man page or PDF manual.
+
 - **Exactness per document.**  In a document made in ljfour, the true
   font reproduces almost every glyph exactly, so an exact match should
   weigh more there than the fixed 1.5-nat step; in other modes, less.
@@ -15,11 +24,21 @@
 - **Context prior.**  A family already named with confidence elsewhere in
   the document (cmr at 11pt) makes its relatives likelier for the small
   fonts.  A per-document prior would help one- and two-character fonts.
-- **EC fonts** (ecrm1000, T1 encoding) are not in the default candidates;
-  no corpus file needed them.  Add them if a late-1990s file does.
-- **Non-Latin and other fonts** (fasc6a: chess, dvng, tamil, arab, ...)
-  are found with `[candidates] include`; a series file for such
-  documents could ship as an example.
+- **Vector glyphs for fonts with no Type 1.**  52 of the 245 default
+  candidates (bbm, the icm fonts) and chess have Metafont sources but
+  no Type 1 in TeX Live, so naming them does not remove the bitmap.
+  Metafont at a high resolution plus `potrace` (installed) would give
+  outlines, which psfix could write into the PostScript as a Type 3 font
+  with vector glyph procedures; mftrace did this for whole fonts.  The
+  same tracing of the document's own bitmaps is a last resort for fonts
+  nobody can name (fasc6a's tamil8, arab8, heb8: not in TeX Live).
+- **Shortlist tighter.**  The extended set's shortlist is long for
+  fonts of a few characters (median 282); adding the ink box (height and
+  depth against the TFM) to the quick test would cut it.
+- **Ties between identical renderings** are broken alphabetically
+  (chess10 at 0.542X and chess20 at 0.2695X draw the same pixels).  The
+  name in the font's own TFM checksum or the document's other fonts
+  could break them better.
 - **Speed.**  Matching is about 0.1 s per font with a warm cache; a cold
   cache renders about 3000 GF files for the whole corpus (6 min).
   Rendering only the characters used (a small driver file for mf) would

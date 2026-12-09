@@ -32,6 +32,9 @@ class TFM:
     widths: dict[int, float] = field(repr=False)  # code -> width, in design-size units
     heights: dict[int, float] = field(repr=False, default_factory=dict)
     depths: dict[int, float] = field(repr=False, default_factory=dict)
+    # From the extended set (psfix.profile), not the default families:
+    # less likely a priori.
+    extended: bool = field(default=False, compare=False)
 
     def width_pt(self, code: int, scale: float = 1.0) -> float:
         """Width of a character in TeX points, at `scale` times the design size."""

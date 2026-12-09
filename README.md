@@ -22,7 +22,11 @@ fonts that have no Metafont source, from TeX Live's own Type 1 files.
 lists every bitmap font with the name psfix gives it, where the name came
 from (a mapping file, dvips's own comment, or a guess), and how sure it
 is, least certain first.  Guesses use the character widths and ink boxes
-against every TFM in TeX's font tree, then compare glyph shapes with
+against the common TeX fonts (Computer Modern, AMS, LaTeX, ...), and,
+for fonts those leave in doubt, against every font in the TeX
+installation that has a Metafont source or a Type 1 version (about
+6000: a profile of their metrics is built once, in the cache, from the
+installation's file lists).  Then they compare glyph shapes with
 renderings by Metafont (or Ghostscript, for fonts with only a Type 1
 version), cached under `~/.cache/psfix`.  A font is "sure" when the
 substitution will look right: the best candidate's shapes match and no

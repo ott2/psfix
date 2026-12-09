@@ -52,7 +52,8 @@ SHAPE_CAP = 0.5
 NOT_EXACT = 1.5
 WINDOW = 8.0           # render candidates within this many nats of the best
 MAX_RENDER = 8
-MAX_EXTRA = 24         # further renderings, until no undrawn candidate is within the margin
+MAX_EXTRA = 24         # further renderings, while an undrawn candidate could beat the leader
+MAX_EXPLORE = 60       # the same, while the leader's shapes are poor (r over POOR_SHAPE)
 POOR_SHAPE = 0.25      # mean r above which the best match is not trusted
 GOOD_SHAPE = 0.15      # mean r up to which an odd size or a missed escapement is forgiven
 LOOKALIKE = 0.1        # mean r between two renderings below which they look the same
@@ -84,12 +85,18 @@ def refine(match: Match, compressed: bool, dpi: float, dvi_mag: int = 1000,
     originals = {c: bitmap.decode(g, compressed) for c, g in font.glyphs.items()}
     images: dict[str, dict[int, Image | None]] = {}
     tried: set[str] = set()
+    dropped: set[str] = set()
 
     def draw(s: Scored) -> Scored:
         tried.add(str(s.cand))
         glyphs = renderer(s.cand.name, pk_resolution(dpi, dvi_mag, s.cand.mag), cache,
                           design_pt=s.cand.tfm.design_size)
         if glyphs is None:
+            # An extended font is only a candidate on shape evidence; one
+            # that cannot be drawn drops out (a default font stays, as an
+            # unknown that keeps the doubt).
+            if s.cand.tfm.extended:
+                dropped.add(str(s.cand))
             return s
         imgs = {c: (glyphs[c].image if c in glyphs else None) for c in originals}
         images[str(s.cand)] = imgs
@@ -120,18 +127,22 @@ def refine(match: Match, compressed: bool, dpi: float, dvi_mag: int = 1000,
 
     def ranking(spent: bool = False) -> Match:
         drawn = [s for s in new if s.rendered]
-        floor = min(s.shape_cost for s in drawn)
+        # A candidate that cannot be drawn is assumed to draw as well as
+        # the best drawn candidate (by total, not the lowest shape cost of
+        # any: a drawn rival with better shapes but worse metrics must not
+        # lend its shape cost to undrawable twins of the leader).
+        top = min(drawn, key=Scored.key)
+        floor = top.shape_cost
         # Once the rendering budget is spent, a candidate not yet drawn is
         # no likelier than the drawn rivals (they were drawn in metric
-        # order), so it gets the best drawn rival's cost, not the leader's.
-        # One that cannot be drawn at all keeps the leader's: unknown.
+        # order), and no better than the leader.
         skipped = floor
         if spent:
-            top = min(drawn, key=Scored.key)
             rivals = [s.shape_cost for s in drawn if not same(top.cand, s.cand)]
-            skipped = min(rivals, default=floor)
+            skipped = max(floor, min(rivals, default=floor))
         floored = [s if s.rendered else
-                   replace(s, shape_cost=floor if str(s.cand) in tried else skipped) for s in new]
+                   replace(s, shape_cost=floor if str(s.cand) in tried else skipped)
+                   for s in new if str(s.cand) not in dropped]
         ranked = distinct(floored, same)
         # A look-alike at a round size is a likelier name than a fitted
         # scale that draws the same characters (Report-611 FE: cmsy8 at
@@ -144,16 +155,35 @@ def refine(match: Match, compressed: bool, dpi: float, dvi_mag: int = 1000,
                 ranked[0] = min(round_, key=Scored.key)
         return judge(Match(font, ranked))
 
+    # Draw, in metric order, the undrawn candidates within the margin of
+    # the leader.  Normally an undrawn candidate is costed with the
+    # leader's shapes (the floor).  While the leader's shapes are poor,
+    # the true font has likely not been drawn yet, so the bound is
+    # optimistic (an undrawn candidate's shape cost could be 0) and the
+    # budget larger: fasc6a's chess20 matches exactly, behind 30 chess
+    # fonts with lower priors.  Not always optimistic: in documents made
+    # in another mode, fitted sizes drawn that way fit the shapes a little
+    # better than the true font and displace it (degree.ps Fg: cmti9 at
+    # 1.08X over cmti10, 59/59 escapements).
     result = ranking()
-    for _ in range(MAX_EXTRA):
-        lim = result.best.total + SURE_MARGIN
-        lead = [s for s in result.ranked if s.total < lim and not s.rendered and str(s.cand) not in tried]
+    extra = 0
+    while True:
+        best = result.best
+        fit = mean_ratio(originals, images[str(best.cand)]) if best.rendered else 1.0
+        explore = fit > POOR_SHAPE
+        cap = MAX_EXPLORE if explore else MAX_EXTRA
+        lim = best.total + SURE_MARGIN
+        pool = new if explore else result.ranked
+        lead = [s for s in pool if not s.rendered and str(s.cand) not in tried and s.total < lim]
         if not lead:
             break
-        new = [draw(s) if str(s.cand) == str(lead[0].cand) else s for s in new]
+        if extra >= cap:
+            result = ranking(spent=True)
+            break
+        nxt = str(min(lead, key=Scored.key).cand)
+        new = [draw(s) if str(s.cand) == nxt else s for s in new]
+        extra += 1
         result = ranking()
-    else:
-        result = ranking(spent=True)
 
     best = result.best
     if not best.rendered:
@@ -162,6 +192,7 @@ def refine(match: Match, compressed: bool, dpi: float, dvi_mag: int = 1000,
             result.reason = "shape not checked: no rendering of this font"
         return result
     fit = mean_ratio(originals, images[str(best.cand)])
+    result.fit = fit
     if fit > POOR_SHAPE:
         if result.status == "sure":
             result.status, result.kind = "weak", "shape"

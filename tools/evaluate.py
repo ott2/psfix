@@ -1,6 +1,6 @@
 """Evaluate psfix's font naming on a corpus.
 
-    python3 -I tools/evaluate.py [-v] [--shapes] FILE.ps ...
+    python3 -I tools/evaluate.py [-v] [--shapes] [--no-extended] FILE.ps ...
 
 For each font, psfix guesses as if the file had no DVIPSBitmapFont
 comments, and the guess is compared with:
@@ -24,7 +24,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from psfix import candidates, dvips, match, shape  # noqa: E402
+from psfix import candidates, dvips, match, naming  # noqa: E402
 
 _OPT_F = re.compile(r"-f\s*([A-Za-z_0-9]+)=([A-Za-z0-9_-]+)(?:@\\?([*\d.]+)X?)?")
 _OPT_K = re.compile(r"-k\s*([A-Za-z_0-9]+)")
@@ -64,6 +64,7 @@ def describe(m: match.Match) -> str:
 def main(argv: list[str]) -> int:
     verbose = "-v" in argv
     shapes = "--shapes" in argv
+    extended = "--no-extended" not in argv
     paths = [Path(a) for a in argv if not a.startswith("-")]
     tfms = candidates.tfm_set()
     print(f"{len(tfms)} candidate TFMs", file=sys.stderr)
@@ -80,9 +81,7 @@ def main(argv: list[str]) -> int:
         dpi = f.resolution[0]
         lines = []
         for font in f.fonts:
-            m = match.match_font(font, tfms, dpi, f.mag)
-            if shapes:
-                m = shape.refine(m, f.compressed, dpi, f.mag)
+            m = naming.guess(font, f, tfms, shapes=shapes, extended=extended)
             tot["fonts"] += 1
             tot[m.status] += 1
             b = m.best

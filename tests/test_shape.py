@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 
 from psfix import match, shape
 from psfix.bitmap import Image
@@ -136,6 +137,14 @@ class RefineTest(unittest.TestCase):
         self.assertEqual(len(r.calls), 2)
         self.assertEqual((m.best.cand.name, m.status), ("xr10", "sure"))
         # Undrawable (not merely undrawn) twins still keep the doubt:
+        # test_unknown_shape_keeps_the_doubt.
+
+    def test_undrawable_extended_font_drops_out(self):
+        twin = replace(SLANTED, name="xext10", extended=True)
+        m, _ = self.refine(UPRIGHT, {"xr10": UPRIGHT, "xss10": OTHER}, tfms=(ROMAN, twin, SANS))
+        self.assertEqual((m.best.cand.name, m.status), ("xr10", "sure"))
+        self.assertNotIn("xext10", [s.cand.name for s in m.ranked])
+        # A default font that cannot be drawn keeps the doubt instead:
         # test_unknown_shape_keeps_the_doubt.
 
     def test_ratio(self):

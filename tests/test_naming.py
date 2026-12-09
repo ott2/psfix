@@ -28,6 +28,7 @@ def document(*fonts_and_comments) -> bytes:
 
 @mock.patch.object(candidates, "find_tfms", fake_find)
 @mock.patch.object(candidates, "tfm_set", fake_set)
+@mock.patch.object(candidates, "extended_for", lambda *a, **k: [])
 class NamingTest(unittest.TestCase):
     def name(self, data, map_text="", **kw):
         dvi = dvips.parse(data)
@@ -78,6 +79,20 @@ class NamingTest(unittest.TestCase):
         self.assertEqual(names["Fa"].source, "guess")
         self.assertEqual(names["doc1/Fa"].status, "keep")
 
+    def test_extended_set_only_when_default_fonts_leave_doubt(self):
+        calls = []
+
+        def ext(font, *a, **k):
+            calls.append(font.id)
+            return []
+        with mock.patch.object(candidates, "extended_for", ext):
+            self.name(document((font_from(SANS, fid="Fa"), None)))      # sure: not searched
+            self.assertEqual(calls, [])
+            self.name(document((font_from(ROMAN, fid="Fb"), None)))     # weak, but fits too well
+            self.assertEqual(calls, [])                                  # for any extended font
+            self.name(document((font_from(ROMAN, fid="Fb", bump=(65, 66)), None)))   # weak: searched
+            self.assertEqual(calls, ["Fb"])
+
     def test_least_certain_first(self):
         names = self.name(document((font_from(SANS, fid="Fa"), None), (font_from(ROMAN, fid="Fb"), None)))
         order = [n.font.key for n in naming.least_certain_first(list(names.values()))]
@@ -86,6 +101,7 @@ class NamingTest(unittest.TestCase):
 
 @mock.patch.object(candidates, "find_tfms", fake_find)
 @mock.patch.object(candidates, "tfm_set", fake_set)
+@mock.patch.object(candidates, "extended_for", lambda *a, **k: [])
 class CliTest(unittest.TestCase):
     def run_cli(self, *args):
         out, err = io.StringIO(), io.StringIO()

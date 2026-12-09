@@ -50,6 +50,13 @@ COMMON_FAMILIES = frozenset("""
 """.split())
 PRIOR_RARE_FAMILY = 0.5
 
+# A font outside the default directories (psfix.profile: chess, Greek,
+# Devanagari, ec, ...).  Statistically: if about 1% of the fonts in old
+# reports are such fonts, spread over ~5800 TFMs, against 99% over ~250
+# default ones, each extended TFM is ln((0.99/250) / (0.01/5800)) = 7.7
+# nats less likely than a default one.  Rounded down, since 1% is a guess.
+PRIOR_EXTENDED = 7.0
+
 
 def family(name: str) -> str:
     return name.rstrip("0123456789")
@@ -83,7 +90,8 @@ class Candidate:
 
     @property
     def prior(self) -> float:
-        return (0.0 if self.preferred else mag_prior(self.mag)) + family_prior(self.name)
+        tier = PRIOR_EXTENDED if self.tfm.extended else family_prior(self.name)
+        return (0.0 if self.preferred else mag_prior(self.mag)) + tier
 
     def __str__(self) -> str:
         return f"{self.name} @ {self.mag:g}X"
@@ -147,6 +155,19 @@ def tfm_set(include: tuple[str, ...] = (), exclude: tuple[str, ...] = (),
         if t is not None:
             out.append(t)
     return out
+
+
+def extended_for(font, dpi: float, dvi_mag: int = 1000, core: list[TFM] = (),
+                 exclude: tuple[str, ...] = ()) -> list[TFM]:
+    """Fonts from the extended set (psfix.profile) whose widths could fit
+    ``font``, other than those in ``core``; [] without a profile."""
+    from . import profile                       # builds or reads the profile on first use
+    p = profile.load()
+    if p is None:
+        return []
+    skip = frozenset(t.name for t in core)
+    names = p.shortlist([(g.code, g.dx) for g in font.glyphs.values()], dpi, dvi_mag, skip)
+    return [p.tfm(n) for n in names if not any(fnmatch.fnmatchcase(n, x) for x in exclude)]
 
 
 def all_mags() -> tuple[float, ...]:

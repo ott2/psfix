@@ -100,9 +100,40 @@ def _from_comment(font: BitmapFont) -> Naming:
     return Naming(font, "comment", "sure", cand, reason="named by dvips")
 
 
+def guess(font: BitmapFont, dvi: DvipsFile, tfms: list, *, shapes: bool = True,
+          cache: Path | None = None, prefer: tuple[float, ...] = (),
+          exclude: tuple[str, ...] = (), extended: bool = True) -> Match:
+    """Name one font from the evidence: the default candidates first, then,
+    only if they don't explain it, the extended set (psfix.profile).
+
+    The extended set is searched only when the default candidates leave
+    the font weak or unnamed.  A sure default font (its shapes are not
+    poor) gives the right-looking result already; searching 6000 more
+    fonts would mostly find near-twins (Polish, Czech or Concrete
+    Computer Modern) that fit by chance and cast doubt on it.  And every extended
+    candidate costs at least ``PRIOR_EXTENDED`` nats, so when the best
+    default costs less than that minus the margin, none could be a rival.
+    """
+    dpi = dvi.resolution[0]
+
+    def run(pool) -> Match:
+        m = match.match_font(font, pool, dpi, dvi.mag, prefer=prefer)
+        return shape.refine(m, dvi.compressed, dpi, dvi.mag, cache) if shapes else m
+
+    m = run(tfms)
+    if not extended:
+        return m
+    if m.status == "sure":
+        return m
+    if m.best is not None and m.best.total + match.SURE_MARGIN <= candidates.PRIOR_EXTENDED:
+        return m
+    more = candidates.extended_for(font, dpi, dvi.mag, tfms, exclude)
+    return run(list(tfms) + more) if more else m
+
+
 def name_fonts(dvi: DvipsFile, mapping: Mapping | None = None, *, shapes: bool = True,
                cache: Path | None = None, accept_weak: bool = False,
-               use_comments: bool = True) -> list[Naming]:
+               use_comments: bool = True, extended: bool = True) -> list[Naming]:
     mapping = mapping or Mapping()
     tfms = None
     out = []
@@ -115,9 +146,8 @@ def name_fonts(dvi: DvipsFile, mapping: Mapping | None = None, *, shapes: bool =
         else:
             if tfms is None:
                 tfms = candidates.tfm_set(mapping.include, mapping.exclude)
-            m = match.match_font(font, tfms, dvi.resolution[0], dvi.mag, prefer=mapping.magnifications)
-            if shapes:
-                m = shape.refine(m, dvi.compressed, dvi.resolution[0], dvi.mag, cache)
+            m = guess(font, dvi, tfms, shapes=shapes, cache=cache, prefer=mapping.magnifications,
+                      exclude=mapping.exclude, extended=extended)
             n = Naming(font, "guess", m.status, m.best.cand if m.best else None, m, m.reason)
         n.accepted = accept_weak and n.status == "weak"
         out.append(n)

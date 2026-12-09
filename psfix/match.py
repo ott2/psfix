@@ -85,6 +85,7 @@ class Match:
     status: str = "none"     # "sure", "weak", or "none" (keep as bitmap)
     reason: str = ""
     kind: str = ""           # which rule set the status: see judge()
+    fit: float | None = None  # the best's mean shape difference r, if drawn (psfix.shape)
 
     @property
     def best(self) -> Scored | None:

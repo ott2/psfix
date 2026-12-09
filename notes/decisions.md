@@ -109,3 +109,46 @@ an undrawable rival got the best drawn candidate's cost and kept 91
 fonts weak.  Ghostscript 9.50 or later is required (SAFER's rework),
 the latest release recommended (README); Andras asked for the
 dependency to be documented.
+
+## 9 Dec 2026: an extended candidate set, from a profile of TeX Live (Claude, prompted by Andras)
+
+Andras asked for fonts outside the default families (chess) to be found
+with the kpse tools, and for a compact profile instead of per-glyph
+metrics.  `psfix.profile` lists, from TeX Live's `ls-R`, every TFM with
+a Metafont source or a plain Type 1 entry in `pdftex.map`: 6052 of
+78945 TFMs (the rest are virtual or PostScript-font metrics, which no
+old dvips bitmap came from).  Their widths, heights and depths go in one
+gzipped file in the cache (1.6 MB; built in about 2 s; rebuilt when
+`ls-R` or the map changes).
+
+- **Built locally, not shipped (Andras, 9 Dec 2026).**  psfix belongs
+  on CTAN beside pkfix and pkfix-helper, so a local TeX installation can
+  be assumed.  A local build always matches the installed fonts, and no
+  data derived from fonts is distributed with psfix.  (Discussed:
+  fingerprints such as hashes are clearly fine to ship; metrics probably
+  are, with precedent in PDF libraries; anything that can draw a glyph
+  is not.  Revisit only for the PDF-repair phase, where a shipped index
+  of exact-bitmap hashes could identify fonts on a machine without TeX.)
+- **The quick identifier** is a code bitmask (the font must have every
+  character used) and a scale fixed by the widest glyph, against which
+  the other escapements must agree to about a pixel.  On the corpus this
+  keeps the true font every time, but the lists are long (median 282)
+  for fonts of a few characters, which fit almost anything.
+- **A prior of 7 nats** for an extended font (the derivation is in
+  `candidates.py`: about 1% of fonts over ~5800 TFMs, against 99% over
+  ~250).
+- **Searched only when the default fonts leave doubt** (weak or none),
+  and then only if the best default costs more than 7 − 3 nats (below
+  that no extended font could be a rival).  Searching for sure fonts too
+  was tried: near-twins (Polish, Czech, Concrete CM) fitted by chance and
+  turned 26 sure fonts weak.  A sure default font already looks right.
+- **An extended font that cannot be drawn drops out** (it is a candidate
+  only on shape evidence; the Czech cs fonts fail in Metafont here).  A
+  default font that cannot be drawn still keeps the doubt.
+- **Exploring while the leader's shapes are poor** (mean r > 0.25): an
+  undrawn candidate is drawn when its metric cost alone could beat the
+  leader, up to 60 drawings.  Otherwise drawing is as before.  Exploring
+  always was tried: in documents made in another mode, fitted sizes fit
+  the shapes a little better than the true font (shape errors from a
+  mode mismatch are correlated across glyphs, and summing them per glyph
+  overcounts) and displaced it in 17 fonts.

@@ -242,3 +242,45 @@ different-looking rival within 3 nats, in documents not made in ljfour
 (no exact matches, so r of 0.15 against 0.25 is only about 1 nat per
 glyph); 23 odd sizes whose shapes don't match well; the chess fonts.
 Wall time 70 s for the corpus with a warm cache.
+
+## 9 Dec 2026: the extended set (Claude, for Andras)
+
+`psfix.profile` adds 6052 TFMs (those with a Metafont source or a plain
+Type 1 in pdftex.map), searched only for fonts the default set leaves
+weak or unnamed.  eval14 (default set) against eval20:
+
+| | eval14 | eval20 |
+|---|---|---|
+| sure | 2132 | 2145 |
+| weak | 194 | 185 |
+| none | 32 | 28 |
+| truth: right and sure | 152 | 153 |
+| truth: wrong and sure | 0 | 4 |
+| hints: sure disagreements (psfix closer / equal / hint closer) | 46 (43/2/1) | 46 (43/2/1) |
+
+Status moves: 10 weak → sure, 4 none → sure, 1 sure → weak (kcccdh `Fa`,
+one character).  Warm cache: 102 s for the corpus.
+
+The four "wrong and sure" are all in fasc6a and all would look right:
+
+- `Fl`, `Fm`: chess10 at 0.542X and 0.6X; the truth is chess20 at half
+  that scale, and the renderings are pixel-identical (chess10.mf draws at
+  twice the resolution what chess20.mf draws).  Ties are alphabetical.
+- `Fe`: dvng10 at 0.8X for dvng8; they look the same (r 0.039 against
+  0.088 for dvng8 itself, a mode effect).
+- `Fh`: omsea1 (Omega Arabic) for arab8, which is not in TeX Live 2026;
+  r 0.025.  Inference: Omega's Arabic was derived from ArabTeX's.
+
+The truth sizes of chess20 in the dvips comments (34.56pt) are in TeX
+points of a 128pt design size: 0.2695X, which reproduces the original
+exactly (r 0.000).
+
+Not found, because TeX Live 2026 has neither Metafont nor Type 1 for
+them: tamil8, omthai, tel10b, tifi10, lhwnr8, heb8, bengali8, ygr8.
+
+Two failed attempts, kept as decisions (decisions.md): searching the
+extended set for sure fonts too, and exploring always.  Both lost sure
+fonts in documents made in another mode, where fitted sizes and
+near-twins fit the shapes a little better than the true font.  That is
+the strongest argument yet for finding each document's own mode
+(improvements.md).
