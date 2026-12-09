@@ -239,7 +239,8 @@ def _fewer_fonts(names: list[Naming]) -> list[Naming]:
     out = []
     for n, alt in zip(names, alts):
         if alt is not None:
-            reason = (f"{n.reason}; named {alt.cand} rather than {n.cand}, which draws the "
+            reason = (f"{n.reason.replace(f'; {alt.cand} looks the same', '')}; "
+                      f"named {alt.cand} rather than {n.cand}, which draws the "
                       f"same: the document already uses {alt.cand.name}")
             n = Naming(n.font, n.source, n.status, alt.cand, n.match, reason, missing=n.missing)
         out.append(n)
