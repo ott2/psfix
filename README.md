@@ -58,8 +58,10 @@ overwritten without `--force`).  Each replaced font keeps the original
 document's character widths, so the layout is unchanged.  Fonts that are
 weak, unnamed, have no Type 1 version, or sit inside an embedded figure
 stay bitmaps; `fix` lists them and why.  `--ps` keeps the rewritten
-PostScript too.  Exit status: 0 all fonts handled as named, 1 some weak
-or unnamed fonts kept as bitmaps, 2 error.
+PostScript too.  Pages that `dvips -r` wrote last first (the header
+says `%%Pages: N -1`) are put in reading order, unless `--keep-order`.
+Exit status: 0 all fonts handled as named, 1 some weak or unnamed fonts
+kept as bitmaps, 2 error.
 
 ## Acknowledgements
 

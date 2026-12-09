@@ -14,7 +14,7 @@ import textwrap
 import sys
 from pathlib import Path
 
-from . import __version__, dvips, mapping, naming, rewrite
+from . import __version__, dvips, mapping, naming, pages, rewrite
 from .naming import Naming
 
 EXIT_OK, EXIT_UNSURE, EXIT_ERROR = 0, 1, 2
@@ -126,12 +126,19 @@ def cmd_fix(args) -> int:
                               use_comments=not args.ignore_comments)
     decisions = rewrite.decide(dvi, names)
     ps = rewrite.rewrite(dvi, decisions)
+    order = ""
+    if not args.keep_order and pages.reversed_order(ps):
+        try:
+            ps = pages.ascending(ps)
+            order = "; pages put in reading order (dvips wrote them last first)"
+        except pages.OrderError as e:
+            order = f"; pages left last first ({e})"
     if args.ps:
         Path(args.ps).write_bytes(ps)
     rewrite.to_pdf(ps, out)
     kept = [d for d in decisions if not d.replaced]
     print(f"wrote {out}: {len(decisions) - len(kept)} of {len(decisions)} bitmap fonts "
-          f"replaced by Type 1 fonts" + (f"; {len(kept)} kept as bitmaps:" if kept else ""))
+          f"replaced by Type 1 fonts" + order + (f"; {len(kept)} kept as bitmaps:" if kept else ""))
     for d in sorted(kept, key=lambda d: (naming.ORDER.get(d.naming.status, 9), d.font.key)):
         print(f"  {d.font.key:8} {describe(d.naming):28} {chars(d.font):24}  {d.kept}")
     if any(d.naming.status in ("weak", "none") for d in kept):
@@ -165,6 +172,8 @@ def build_parser() -> argparse.ArgumentParser:
     x.add_argument("--accept-weak", action="store_true",
                    help="replace weakly matched fonts too (by their best guess)")
     x.add_argument("--force", action="store_true", help="overwrite the output files")
+    x.add_argument("--keep-order", action="store_true",
+                   help="leave pages that dvips wrote last first (dvips -r) in that order")
     x.add_argument("--no-shapes", action="store_true",
                    help="metrics only: don't render candidates with Metafont")
     x.add_argument("--ignore-comments", action="store_true",

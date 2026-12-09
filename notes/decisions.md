@@ -290,3 +290,25 @@ back with a line after its definition, `/Fa load 0 Fa currentfont
 it scales the Type 1 font too.  Ghostscript writes a bitmap font as
 several Type 3 objects (a plain conversion of dshandbook02 gives 58 for
 its 28 fonts), so `pdffonts` counts overstate the bitmaps left.
+
+## 9 Dec 2026: `fix` puts reversed pages in reading order (Andras asked)
+
+Some files were made with `dvips -r`, which writes the last page first
+(for face-up printers); their PDFs read backwards.  Andras: "It seems
+easiest to fix this in psfix."  `fix` now reverses them by default
+(`--keep-order` to leave them).
+
+- **Signal: `%%Pages: N -1` in the header**, dvips's order field.  In
+  the corpus and `~/bib/papers` it marks exactly the 5 files whose page
+  labels descend (BKK, ph, struc94, borst-bruno-coffman-phillips,
+  coffman-even).  `%%PageOrder: Descend` is not used: dvips 5.60 wrote
+  it into sharpstoc, whose pages ascend (`%%Pages: 10 0`); struc94 has
+  no `%%PageOrder` at all.  The labels themselves are not used either:
+  front matter and restarts make them non-monotonic in ascending files.
+- Each page is moved as a block, from its `%%Page:` line to the next
+  (or `%%Trailer`); dvips pages are self-contained (`bop` ... `eop`).
+  `%%Page:` lines inside embedded figures are skipped.  The ordinals are
+  renumbered and the header says `%%Pages: N` and `%%PageOrder:
+  Ascend`.  Files split into dvips sections (fonts loaded between pages)
+  would be left last first, with a note; none are in the corpus.
+- Checked: the 5 PDFs have the title on page 1 and the right page count.
