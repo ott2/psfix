@@ -84,6 +84,7 @@ class DvipsFile:
     compressed: bool              # texc.pro (run-length-encoded bitmaps)
     fonts: list[BitmapFont]
     mag: int = 1000               # DVI magnification, in thousandths
+    setup: int = 0                # byte offset of the TeXDict ... @start line
 
     @property
     def has_comments(self) -> bool:
@@ -235,7 +236,7 @@ def parse(data: bytes, path: Path | None = None) -> DvipsFile:
     if not fonts:
         raise NotDvipsError("no bitmap (Type 3) fonts from dvips in the file")
     return DvipsFile(path=path, data=data, creator=creator, resolution=resolution,
-                     compressed=compressed, fonts=fonts, mag=mag)
+                     compressed=compressed, fonts=fonts, mag=mag, setup=td.start())
 
 
 def read(path: str | Path) -> DvipsFile:

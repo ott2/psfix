@@ -246,3 +246,47 @@ Limits, each from a case in the corpus:
 - **One font at a time, smallest first**, each seeing the renames before
   it: otherwise two fonts can swap TFMs and save nothing
   (purelyFunctional: cmtt9 and cmtt10).
+
+## 9 Dec 2026: psfix fix writes the font definitions itself (Claude)
+
+The 4 Dec plan was pkfix's method: a DVI per font, dvips on it, and its
+output spliced in.  Reading dvips's output for Type 1 fonts showed a
+simpler way that is also more exact.  A replaced font becomes
+
+    /Fa <widths> {} N SIZE /CMR10 rf
+
+with `rf` from dvips's `texps.pro` (read from the TeX installation at
+run time, not shipped) and the font program from TeX Live's `.pfb`, as
+pdfTeX's map names it.  psfix writes the definition itself:
+
+- **The widths are the original escapements**, read from the bitmap
+  font, so every character advances exactly as before and the layout
+  cannot drift, even where a TFM width would round differently.  (dvips
+  would write the TFM widths rounded to pixels; for the right font they
+  are the same numbers.)
+- **The whole font is embedded**; Ghostscript subsets it when it writes
+  the PDF.  The rewritten PostScript is bigger than pkfix's, but it is
+  only an intermediate: Andras wants the PDF (9 Dec 2026), and
+  `--ps` keeps the PostScript when asked.
+- No DVI writer, no dvips run, no merging step: fonts that share a
+  `.pfb` share one embedded program.
+
+Fonts stay bitmaps when they are not sure (or accepted), have no plain
+Type 1 entry in pdftex.map, lack a character used, are scaled by dvips
+(`dfs`, 1 font in the corpus), or sit in an embedded figure (4 fonts:
+the figure has its own TeXDict, without `rf`).  `fix` refuses to
+overwrite an existing PDF without `--force`: beside a `.ps` in
+`~/bib/papers` there may be an archived PDF.
+
+Checked on the whole corpus (87 files; `85-663.ps` refused as before):
+every file converts, page counts match, and rendered at 100 dpi, the
+original and the PDF differ in at most 4% of ink pixels on any page
+(mean about 1%, with a one-pixel tolerance), the rest being the
+bitmaps' heavier strokes.  The worst pages are dot leaders in 300 dpi
+documents (Domains_a4, 6.6%).  One fix came out of this: dvips 5.98
+(fasc5a) defines bitmap fonts at a FontMatrix of 1/66.67 and scales each
+back with a line after its definition, `/Fa load 0 Fa currentfont
+66.67 scalefont put`; that line must be removed with the definition, or
+it scales the Type 1 font too.  Ghostscript writes a bitmap font as
+several Type 3 objects (a plain conversion of dshandbook02 gives 58 for
+its 28 fonts), so `pdffonts` counts overstate the bitmaps left.

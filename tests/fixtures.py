@@ -35,6 +35,7 @@ TeXDict begin 39158280 55380996 1000 {resolution} {resolution} (test.dvi)
 end
 %%EndProlog
 %%BeginSetup
+TeXDict begin
 %%EndSetup
 %%Page: 1 1
 TeXDict begin 1 0 bop {pages} eop end

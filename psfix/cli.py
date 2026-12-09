@@ -1,6 +1,7 @@
 """psfix command line.
 
     psfix fonts FILE.ps [--map M.toml ...] [--write-map OUT.toml]
+    psfix fix   FILE.ps [-o OUT.pdf] [--ps OUT.ps] [--map M.toml ...] [--accept-weak]
 
 Exit status: 0 done; 1 done, but some fonts are unsure or unnamed;
 2 refused (not dvips output, no bitmap fonts) or error.
@@ -13,7 +14,7 @@ import textwrap
 import sys
 from pathlib import Path
 
-from . import __version__, dvips, mapping, naming
+from . import __version__, dvips, mapping, naming, rewrite
 from .naming import Naming
 
 EXIT_OK, EXIT_UNSURE, EXIT_ERROR = 0, 1, 2
@@ -99,6 +100,46 @@ def cmd_fonts(args) -> int:
     return EXIT_OK if all(n.status in ("sure", "keep") for n in names) else EXIT_UNSURE
 
 
+def default_pdf(path: Path) -> Path:
+    """FILE.pdf in the current directory, for FILE.ps or FILE.ps.gz (as ps2pdf does)."""
+    name = path.name
+    for suffix in (".gz", ".ps", ".eps"):
+        if name.lower().endswith(suffix):
+            name = name[: -len(suffix)]
+    return Path(name + ".pdf")
+
+
+def cmd_fix(args) -> int:
+    path = Path(args.file)
+    out = Path(args.output) if args.output else default_pdf(path)
+    targets = [out] + ([Path(args.ps)] if args.ps else [])
+    for target in targets:
+        if target.exists() and not args.force:
+            print(f"psfix: {target} exists; use --force to overwrite", file=sys.stderr)
+            return EXIT_ERROR
+        if target.resolve() == path.resolve():
+            print(f"psfix: {target} is the input", file=sys.stderr)
+            return EXIT_ERROR
+    dvi = dvips.read(path)
+    m = mapping.load(path, [Path(p) for p in args.map])
+    names = naming.name_fonts(dvi, m, shapes=not args.no_shapes, accept_weak=args.accept_weak,
+                              use_comments=not args.ignore_comments)
+    decisions = rewrite.decide(dvi, names)
+    ps = rewrite.rewrite(dvi, decisions)
+    if args.ps:
+        Path(args.ps).write_bytes(ps)
+    rewrite.to_pdf(ps, out)
+    kept = [d for d in decisions if not d.replaced]
+    print(f"wrote {out}: {len(decisions) - len(kept)} of {len(decisions)} bitmap fonts "
+          f"replaced by Type 1 fonts" + (f"; {len(kept)} kept as bitmaps:" if kept else ""))
+    for d in sorted(kept, key=lambda d: (naming.ORDER.get(d.naming.status, 9), d.font.key)):
+        print(f"  {d.font.key:8} {describe(d.naming):28} {chars(d.font):24}  {d.kept}")
+    if any(d.naming.status in ("weak", "none") for d in kept):
+        print(f"  details: psfix fonts {args.file}; to replace the weak guesses too, use"
+              f" --accept-weak, or set them in {mapping.document_map_path(path).name}")
+    return EXIT_OK if not kept or all(d.naming.status in ("sure", "keep") for d in kept) else EXIT_UNSURE
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="psfix", description="Readable PDFs from old dvips PostScript.")
     p.add_argument("--version", action="version", version=f"psfix {__version__}")
@@ -114,6 +155,21 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("--ignore-comments", action="store_true",
                    help="guess every font, even where dvips named it (for testing)")
     f.set_defaults(func=cmd_fonts)
+
+    x = sub.add_parser("fix", help="replace the bitmap fonts by Type 1 fonts and write a PDF")
+    x.add_argument("file", help="PostScript from dvips (.ps or .ps.gz)")
+    x.add_argument("-o", "--output", metavar="OUT.pdf", help="the PDF (default: FILE.pdf here)")
+    x.add_argument("--ps", metavar="OUT.ps", help="also keep the rewritten PostScript")
+    x.add_argument("--map", action="append", default=[], metavar="M.toml",
+                   help="mapping file (repeatable; FILE.psfix.toml beside the input is read last)")
+    x.add_argument("--accept-weak", action="store_true",
+                   help="replace weakly matched fonts too (by their best guess)")
+    x.add_argument("--force", action="store_true", help="overwrite the output files")
+    x.add_argument("--no-shapes", action="store_true",
+                   help="metrics only: don't render candidates with Metafont")
+    x.add_argument("--ignore-comments", action="store_true",
+                   help="guess every font, even where dvips named it (for testing)")
+    x.set_defaults(func=cmd_fix)
     return p
 
 
@@ -123,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except dvips.NotDvipsError as e:
         print(f"psfix: {args.file}: refused: {e}", file=sys.stderr)
-    except (dvips.ParseError, mapping.MappingError, OSError) as e:
+    except (dvips.ParseError, mapping.MappingError, rewrite.RewriteError, OSError) as e:
         print(f"psfix: {e}", file=sys.stderr)
     return EXIT_ERROR
 

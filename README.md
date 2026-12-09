@@ -46,7 +46,20 @@ report says why, from a table shipped with psfix
 guesses commented out.  Edit it, save it as `FILE.psfix.toml` beside the
 input, and rerun.  See `notes/phase1-proposal.md` for the format.
 
-Rewriting the PostScript and making the PDF (`psfix fix`) come next.
+## Making the PDF
+
+    psfix fix FILE.ps [-o OUT.pdf] [--ps OUT.ps] [--map M.toml ...] [--accept-weak]
+
+names the fonts as `psfix fonts` does, replaces every sure font (and,
+with `--accept-weak`, every weak guess) by its Type 1 version from TeX
+Live, and runs Ghostscript (`-dSAFER`) to write the PDF (default
+`FILE.pdf` in the current directory; an existing file is not
+overwritten without `--force`).  Each replaced font keeps the original
+document's character widths, so the layout is unchanged.  Fonts that are
+weak, unnamed, have no Type 1 version, or sit inside an embedded figure
+stay bitmaps; `fix` lists them and why.  `--ps` keeps the rewritten
+PostScript too.  Exit status: 0 all fonts handled as named, 1 some weak
+or unnamed fonts kept as bitmaps, 2 error.
 
 ## Acknowledgements
 
