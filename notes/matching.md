@@ -284,3 +284,40 @@ fonts in documents made in another mode, where fitted sizes and
 near-twins fit the shapes a little better than the true font.  That is
 the strongest argument yet for finding each document's own mode
 (improvements.md).
+
+## 9 Dec 2026: where the remaining doubt is (Claude, for Andras)
+
+Andras asked whether the weak fonts concentrate in a few font names.
+They do not (eval20, 185 weak): 145 are fonts of 1 to 3 characters, and
+their best candidates are the commonest fonts, cmsy (46), cmr (37) and
+cmmi (31).  The rivals are the same family at a neighbouring size
+(cmsy10 against cmsy9 at 1.095X) or the bold variant (cmsy against
+cmbsy).  This is ambiguity in tiny fonts, not unknown fonts; the web
+cannot help, the document's own mode and a context prior might
+(improvements.md).
+
+The unnamed fonts (28) were more interesting:
+
+- Five blackboard-bold fonts in algcomp, diss and handbook have
+  escapements that grow by exactly one pixel per character code
+  (handbook `Fp`: C 39, F 42, G 43, M 49, N 50, R 54, Z 62), which no TFM
+  can match; dvips's own trailers were checked (algcomp `FB`, C:
+  `1A1E7E9C15`, escapement 0x15 = 21 px for a glyph 26 px wide).  By
+  shape alone they are msbm, exactly or nearly (handbook `Fj` msbm7 r
+  0.000, algcomp `FB` msbm10 r 0.007).  Cause not found: the AMS
+  distributed PK files until AMSFonts 3.0, and 3.03 fixed
+  "inconsistencies with the character widths in the corresponding TFM
+  files" (https://www.ctan.org/tex-archive/fonts/amsfonts); neither
+  explains this pattern.
+- Fonts whose escapements are all 0 (overlays): Domains_a4 `Fj`, 26
+  glyphs, is line10 (LaTeX's picture lines) by shape, margin 35.8.
+- fasc6a's fonts not in TeX Live (research by a subagent, sources in
+  `psfix/explanations.toml`): only tel10b is on CTAN (TeluguTeX,
+  Metafont, not in TeX Live); wntamil's licence prevents distribution;
+  the rest were not found anywhere under these names.  Omega's Tifinagh
+  lacks fasc6a's codes, and its Hebrew draws differently (r 0.72).
+
+After the shape-only fallback, eval23 against eval20: none 28 → 13 (11
+to sure, 4 to weak; no other status changed).  Ground truth: 153 right,
+3 equivalent, 2 stand-ins (lhwnr8 as wncyr10, arab8 as omsea1), 2 right
+but weak, 8 unnamed (the fonts nobody has), and none wrong.

@@ -31,7 +31,11 @@ renderings by Metafont (or Ghostscript, for fonts with only a Type 1
 version), cached under `~/.cache/psfix`.  A font is "sure" when the
 substitution will look right: the best candidate's shapes match and no
 different-looking candidate fits nearly as well.  Only sure fonts will
-be replaced; weak guesses are flagged.
+be replaced; weak guesses are flagged.  Where a font stays a bitmap for
+a known reason (a font with no Type 1 version, such as blackboard bold
+bbm or chess; a font that is not in TeX Live; an overlay font), the
+report says why, from a table shipped with psfix
+(`psfix/explanations.toml`).
 
 `--write-map` writes a starter mapping file (TOML): sure fonts set, weak
 guesses commented out.  Edit it, save it as `FILE.psfix.toml` beside the

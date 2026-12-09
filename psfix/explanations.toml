@@ -1,0 +1,85 @@
+# Why a font may stay a bitmap: notes psfix adds to its report.
+#
+# [[font]] entries match TFM names (globs), whether psfix guessed the
+# name or dvips recorded it.  [[situation]] entries are keyed by what
+# psfix found.  Text is psfix's own; sources are given where a claim
+# rests on one, and inferences are marked as such.  Checked 9 Dec 2026
+# against TeX Live 2026 and CTAN.
+
+[[font]]
+match = ["bbm*", "bbmss*", "bbmtt*"]
+note = """Blackboard bold (bbm, by Gilles F. Robert): Metafont only. \
+TeX Live has no Type 1 version, so the PDF keeps the bitmap even when \
+the font is named. msbm or bbold may be acceptable stand-ins."""
+
+[[font]]
+match = ["chess*"]
+note = """Chess diagrams (the chess package): Metafont only, no Type 1 \
+in TeX Live, so they stay bitmaps. chess10 and chess20 draw the same \
+pixels at matching scales; either name is right. The skak package's \
+Type 1 fonts look different."""
+
+[[font]]
+match = ["icm*", "ilcm*", "ilasy*"]
+note = """Fonts from old TeX extensions (icm*: the 'i' fonts for \
+Computer Modern): Metafont only, no Type 1 in TeX Live."""
+
+[[font]]
+match = ["tamil*", "wntml*"]
+note = """Tamil (wntamil, Thomas Ridgeway, University of Washington, \
+1990). Its licence prevents distribution \
+(https://ctan.org/pkg/wntamil), which is presumably why TeX Live does \
+not include it (inference). Kept as a bitmap."""
+
+[[font]]
+match = ["tel*"]
+note = """Telugu (TeluguTeX, L. Mukkavilli, 1991-97): Metafont sources \
+are on CTAN (https://ctan.org/pkg/telugu) but not in TeX Live 2026. \
+Installing them lets psfix name the font; there is no Type 1 on CTAN, \
+so the PDF keeps the bitmap."""
+
+[[font]]
+match = ["omthai*"]
+note = """Thai (inference: Omega's Thai fonts, Haralambous and \
+Sornlertlamvanich, 1999). Not found on CTAN or in TeX Live; kept as a \
+bitmap. For new documents, see https://ctan.org/pkg/fonts-tlwg."""
+
+[[font]]
+match = ["lhwn*"]
+note = """Cyrillic in the LH fonts' wncyr-compatible layout (Olga Lapko \
+et al.; https://ctan.org/pkg/lh). The 'lhwn' names are not in TeX Live; \
+wncyr, which draws the same letters, may be used as a stand-in."""
+
+[[font]]
+match = ["arab8", "heb8", "bengali8", "ygr8", "tifi*"]
+note = """Not found in TeX Live or on CTAN (Arabic, Hebrew, Bengali, \
+Greek, Tifinagh fonts under these names; inference: local fonts on the \
+system that made the document). Kept as a bitmap unless an installed \
+font draws the same glyphs."""
+
+[[situation]]
+key = "zero-escapements"
+note = """Every character in this font has escapement 0: it is used \
+for overlays or accents, so its widths identify nothing, and psfix \
+names it by glyph shapes alone."""
+
+[[situation]]
+key = "escapements-fit-nothing"
+note = """The bitmaps' escapements fit no installed font, so psfix \
+compared glyph shapes alone. One known cause: some 1990s documents carry \
+msbm (blackboard bold) bitmaps whose escapements grow by one pixel per \
+character code, while their shapes are exactly msbm (seen in three \
+documents; cause unknown, possibly the PK files the AMS distributed \
+until AMSFonts 3.0). Another: the font is a different version or a \
+relative of the installed one."""
+
+[[situation]]
+key = "no-type1"
+note = """The font is named, but it has no Type 1 version in this TeX \
+installation (pdftex.map), so the PDF keeps the bitmap."""
+
+[[situation]]
+key = "not-installed"
+note = """dvips recorded this font's name, but it is not installed here; \
+psfix guessed an installed font that draws the same characters, or \
+keeps the bitmap."""

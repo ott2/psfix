@@ -9,6 +9,7 @@ Exit status: 0 done; 1 done, but some fonts are unsure or unnamed;
 from __future__ import annotations
 
 import argparse
+import textwrap
 import sys
 from pathlib import Path
 
@@ -43,6 +44,15 @@ def report(dvi: dvips.DvipsFile, names: list[Naming], out=None) -> None:
     widths = [max(len(r[i]) for r in rows + [head]) for i in range(6)]
     for r in [head] + rows:
         print("  " + "  ".join(c.ljust(w) for c, w in zip(r, widths)) + "  " + r[6], file=out)
+    by_note: dict[str, list[str]] = {}
+    for n in naming.least_certain_first(names):
+        for note in n.notes:
+            by_note.setdefault(note, []).append(n.font.key)
+    if by_note:
+        print("notes:", file=out)
+        for note, keys in by_note.items():
+            text = textwrap.fill(note, width=76, initial_indent="    ", subsequent_indent="    ")
+            print(f"  {', '.join(keys)}:\n{text}", file=out)
 
 
 def starter_map(dvi: dvips.DvipsFile, names: list[Naming]) -> str:
@@ -57,6 +67,8 @@ def starter_map(dvi: dvips.DvipsFile, names: list[Naming]) -> str:
     ]
     for n in naming.least_certain_first(names):
         key = mapping.toml_key(n.font.key)
+        for text in n.notes:
+            lines += textwrap.wrap(text, width=74, initial_indent="# ", subsequent_indent="#   ")
         note = f"{n.status}, {n.source}: {n.reason}; chars {chars(n.font)}"
         if n.cand is None or n.status == "keep":
             lines.append(f'{key} = "keep"  # {note}')

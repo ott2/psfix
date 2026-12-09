@@ -16,10 +16,10 @@ and kept as bitmaps unless the caller accepts them.
 from __future__ import annotations
 
 import fnmatch
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import candidates, match, shape
+from . import candidates, explain, match, shape
 from .candidates import Candidate
 from .dvips import BitmapFont, DvipsFile
 from .mapping import FontSpec, Mapping
@@ -35,6 +35,8 @@ class Naming:
     match: Match | None = None
     reason: str = ""
     accepted: bool = False      # a weak guess the user accepted
+    missing: str = ""           # the font dvips named, when it is not installed
+    notes: list[str] = field(default_factory=list)   # why it may stay a bitmap (psfix.explain)
 
     @property
     def substitute(self) -> bool:
@@ -120,15 +122,24 @@ def guess(font: BitmapFont, dvi: DvipsFile, tfms: list, *, shapes: bool = True,
         m = match.match_font(font, pool, dpi, dvi.mag, prefer=prefer)
         return shape.refine(m, dvi.compressed, dpi, dvi.mag, cache) if shapes else m
 
+    def by_shape(why: str) -> Match:
+        return shape.by_shape(font, tfms, dvi.compressed, dpi, dvi.mag, cache, why)
+
+    why = shape.unusable_escapements(font)
+    if why and shapes:
+        return by_shape(why)
     m = run(tfms)
-    if not extended:
-        return m
-    if m.status == "sure":
-        return m
-    if m.best is not None and m.best.total + match.SURE_MARGIN <= candidates.PRIOR_EXTENDED:
-        return m
-    more = candidates.extended_for(font, dpi, dvi.mag, tfms, exclude)
-    return run(list(tfms) + more) if more else m
+    if m.status != "sure" and extended and not (
+            m.best is not None and m.best.total + match.SURE_MARGIN <= candidates.PRIOR_EXTENDED):
+        more = candidates.extended_for(font, dpi, dvi.mag, tfms, exclude)
+        if more:
+            m = run(list(tfms) + more)
+    if m.status == "none" and m.kind == "poor" and shapes:
+        # The escapements fit no font: try the shapes alone.
+        s = by_shape(f"the escapements fit no font ({m.reason})")
+        if s.status == "sure" or (s.fit is not None and s.fit <= shape.POOR_SHAPE):
+            return s
+    return m
 
 
 def name_fonts(dvi: DvipsFile, mapping: Mapping | None = None, *, shapes: bool = True,
@@ -141,15 +152,20 @@ def name_fonts(dvi: DvipsFile, mapping: Mapping | None = None, *, shapes: bool =
         spec = mapping.fonts.get(font.key)
         if spec is not None:
             n = _from_spec(font, dvi, spec, mapping, shapes, cache)
-        elif font.comment and use_comments:
-            n = _from_comment(font)
         else:
-            if tfms is None:
-                tfms = candidates.tfm_set(mapping.include, mapping.exclude)
-            m = guess(font, dvi, tfms, shapes=shapes, cache=cache, prefer=mapping.magnifications,
-                      exclude=mapping.exclude, extended=extended)
-            n = Naming(font, "guess", m.status, m.best.cand if m.best else None, m, m.reason)
+            n = _from_comment(font) if font.comment and use_comments else None
+            if n is None or n.cand is None:
+                # No comment, or it names a font that is not installed:
+                # guess an installed font that draws the same characters.
+                if tfms is None:
+                    tfms = candidates.tfm_set(mapping.include, mapping.exclude)
+                m = guess(font, dvi, tfms, shapes=shapes, cache=cache, prefer=mapping.magnifications,
+                          exclude=mapping.exclude, extended=extended)
+                reason = m.reason if n is None else f"{n.reason}; guessed instead: {m.reason}"
+                n = Naming(font, "guess", m.status, m.best.cand if m.best else None, m, reason,
+                           missing=font.comment.tfm if n is not None else "")
         n.accepted = accept_weak and n.status == "weak"
+        n.notes = explain.notes(n)
         out.append(n)
     return out
 

@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from psfix import candidates, cli, dvips, naming
+from psfix import candidates, cli, dvips, explain, naming
 from psfix.mapping import parse_mapping
 from tests.fixtures import dvips_file, font_def
 from tests.test_match import ROMAN, SANS, SLANTED, font_from
@@ -29,6 +29,7 @@ def document(*fonts_and_comments) -> bytes:
 @mock.patch.object(candidates, "find_tfms", fake_find)
 @mock.patch.object(candidates, "tfm_set", fake_set)
 @mock.patch.object(candidates, "extended_for", lambda *a, **k: [])
+@mock.patch.object(explain, "has_type1", lambda name: True)
 class NamingTest(unittest.TestCase):
     def name(self, data, map_text="", **kw):
         dvi = dvips.parse(data)
@@ -39,6 +40,12 @@ class NamingTest(unittest.TestCase):
         n = self.name(data)["Fa"]
         self.assertEqual((n.source, n.status, str(n.cand)), ("comment", "sure", "xss10 @ 1.095X"))
         self.assertTrue(n.substitute)
+
+    def test_comment_naming_an_uninstalled_font_falls_back_to_a_guess(self):
+        n = self.name(document((font_from(SANS), "nosuch10 10 26")))["Fa"]
+        self.assertEqual((n.source, n.status, n.cand.name, n.missing), ("guess", "sure", "xss10", "nosuch10"))
+        self.assertIn("not installed", n.reason)
+        self.assertTrue(any("not installed here" in x for x in n.notes))
 
     def test_guess(self):
         n = self.name(document((font_from(SANS), None)))["Fa"]
@@ -102,6 +109,7 @@ class NamingTest(unittest.TestCase):
 @mock.patch.object(candidates, "find_tfms", fake_find)
 @mock.patch.object(candidates, "tfm_set", fake_set)
 @mock.patch.object(candidates, "extended_for", lambda *a, **k: [])
+@mock.patch.object(explain, "has_type1", lambda name: True)
 class CliTest(unittest.TestCase):
     def run_cli(self, *args):
         out, err = io.StringIO(), io.StringIO()

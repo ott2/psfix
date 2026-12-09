@@ -152,3 +152,41 @@ gzipped file in the cache (1.6 MB; built in about 2 s; rebuilt when
   the shapes a little better than the true font (shape errors from a
   mode mismatch are correlated across glyphs, and summing them per glyph
   overcounts) and displaced it in 17 fonts.
+
+## 9 Dec 2026: the same output is not an error (Andras)
+
+"If the output looks the same, this isn't wrong."  A font used for a
+few characters may be drawn identically by several fonts, and any of
+them will do.  The evaluation harness now counts a different name as
+**equivalent** when its rendering of the characters used is within the
+look-alike threshold (mean r < 0.1) of the true font's (or of Andras's
+hint), and as a **stand-in** when the true font is not installed and
+psfix's choice draws the original's shapes well (r ≤ 0.15).
+
+## 9 Dec 2026: shapes alone when escapements are unusable (Claude)
+
+Two kinds of fonts have escapements that identify nothing: overlay or
+accent fonts, whose escapements are all 0, and fonts whose escapements
+fit no installed font (some 1990s msbm bitmaps grow one pixel per
+character code; their shapes are exactly msbm).  For these psfix scales
+each default font by the tallest glyph's ink height and names the font
+by shapes alone (`shape.by_shape`).  The fallback is accepted only if
+it is sure or its shapes are not poor (r ≤ 0.25); otherwise the font
+stays unnamed.
+
+## 9 Dec 2026: a font dvips named but that is not installed is guessed (Claude)
+
+Before, such a font was left unnamed.  Now psfix guesses an installed
+font for it, as for a font without a comment, and records the missing
+name (`Naming.missing`): fasc6a's lhwnr8 is drawn by wncyr10 at 0.8X,
+arab8 by omsea1.
+
+## 9 Dec 2026: explanations for fonts that stay bitmaps (Claude, asked by Andras)
+
+`psfix/explanations.toml`, shipped with psfix (psfix's own text), holds
+notes by TFM name glob (Metafont-only fonts such as bbm and chess; fonts
+not in TeX Live and where they came from, researched on CTAN and the
+web, with sources and inferences marked) and by situation (zero
+escapements, escapements that fit nothing, no Type 1 version, named by
+dvips but not installed).  The report prints them grouped by note, and
+the starter map puts them as comments above each entry.

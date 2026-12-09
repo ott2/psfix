@@ -42,10 +42,13 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from . import bitmap, render
+from . import bitmap, candidates, render
 from .bitmap import Image
 from .candidates import PRIOR_FREE, mag_prior
-from .match import SURE_MARGIN, Match, Scored, distinct, judge, pk_resolution, same_shape
+from .match import (SURE_MARGIN, Match, Scored, _score, distinct, judge, pk_resolution,
+                    same_shape)
+
+SHAPE_ONLY_WINDOW = 0.12   # magnifications tried around the one the ink height suggests
 
 SHAPE_WEIGHT = 10.0
 SHAPE_CAP = 0.5
@@ -206,3 +209,46 @@ def refine(match: Match, compressed: bool, dpi: float, dvi_mag: int = 1000,
     if looks and result.status == "sure":
         result.reason += f"; {min(looks, key=Scored.key).cand} looks the same"
     return result
+
+
+def unusable_escapements(font) -> str | None:
+    """Why the escapements cannot identify the font, or None if they can."""
+    if all(g.dx == 0 for g in font.glyphs.values()):
+        return "every escapement is 0 (an overlay or accent font)"
+    return None
+
+
+def by_shape(font, tfms, compressed: bool, dpi: float, dvi_mag: int = 1000,
+             cache: Path | None = None, why: str = "", renderer=render.render) -> Match:
+    """Name a font by its glyph shapes alone, for when its escapements are
+    unusable: all 0 (overlay fonts), or fitting no font (some 1990s msbm
+    bitmaps advance one pixel more per character code; their shapes are
+    msbm exactly).  The scale comes from the tallest glyph's ink height
+    against the TFM's height plus depth; the ink boxes and priors order the
+    candidates, which ``refine`` then draws and judges.
+    """
+    origs = {c: bitmap.decode(g, compressed).crop() for c, g in font.glyphs.items()}
+    tall = max(origs, key=lambda c: origs[c].height)
+    if origs[tall].height == 0:
+        return Match(font, status="none", reason="blank glyphs", kind="none")
+    px_per_pt = dpi * dvi_mag / 1000 / 72.27
+    scored: list[Scored] = []
+    for t in tfms:
+        if not font.glyphs.keys() <= t.widths.keys():
+            continue
+        hd = (t.heights[tall] + t.depths[tall]) * t.design_size * px_per_pt
+        if hd <= 0:
+            continue
+        est = origs[tall].height / hd
+        mags = {m for m in candidates.all_mags() if abs(m / est - 1) <= SHAPE_ONLY_WINDOW}
+        mags.add(round(est, 4))
+        for m in sorted(mags):
+            s = _score(font, t, m, dpi, dvi_mag)
+            # Escapements carry no evidence here: count them as fitting.
+            scored.append(replace(s, dx_cost=0.0, dx_exact=len(font.glyphs), dx_error=0))
+    if not scored:
+        return Match(font, status="none", kind="none",
+                     reason=f"no candidate has all its characters ({why})")
+    m = refine(judge(Match(font, distinct(scored))), compressed, dpi, dvi_mag, cache, renderer)
+    m.reason = f"named by shape alone: {why}; {m.reason}"
+    return m
