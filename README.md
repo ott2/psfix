@@ -3,8 +3,17 @@
 Turn PostScript from old versions of dvips, which embed TeX fonts as
 low-resolution bitmaps, into PDFs that use the scalable Type 1 fonts.
 
-Work in progress.  MIT licence.  Needs Python 3.11 or later and TeX Live
-(`kpsewhich`, `mf`); no Python packages.
+Work in progress.  MIT licence.  Needs Python 3.11 or later, TeX Live
+(`kpsewhich`, `mf`) and Ghostscript (`gs`); no Python packages.
+
+**Ghostscript 9.50 or later** is required: that release reworked
+`-dSAFER`, which psfix passes on every call.  Use the **latest release**
+if you can.  `psfix fix` hands Ghostscript the untrusted PostScript, and
+releases since 9.50 keep fixing ways round `-dSAFER` (10.03.1 and 10.04.0
+tightened it further; see the [Ghostscript
+news](https://ghostscript.readthedocs.io/en/latest/News.html)).  psfix
+was developed with 10.08.0.  `psfix fonts` uses Ghostscript only to draw
+fonts that have no Metafont source, from TeX Live's own Type 1 files.
 
 ## Naming the fonts
 
@@ -14,8 +23,11 @@ lists every bitmap font with the name psfix gives it, where the name came
 from (a mapping file, dvips's own comment, or a guess), and how sure it
 is, least certain first.  Guesses use the character widths and ink boxes
 against every TFM in TeX's font tree, then compare glyph shapes with
-Metafont renderings (cached under `~/.cache/psfix`).  Only fonts named
-with good evidence will be replaced; weak guesses are flagged.
+renderings by Metafont (or Ghostscript, for fonts with only a Type 1
+version), cached under `~/.cache/psfix`.  A font is "sure" when the
+substitution will look right: the best candidate's shapes match and no
+different-looking candidate fits nearly as well.  Only sure fonts will
+be replaced; weak guesses are flagged.
 
 `--write-map` writes a starter mapping file (TOML): sure fonts set, weak
 guesses commented out.  Edit it, save it as `FILE.psfix.toml` beside the

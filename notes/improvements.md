@@ -1,9 +1,13 @@
 # Ideas for later
 
-- **Fonts Metafont can't draw** (Euler here; anything Type 1 only): render
-  the Type 1 font with Ghostscript (`-dSAFER`) at the PK resolution, so
-  that these fonts get shape evidence too.  Today they are reported weak
-  when they come out best.
+- **Exactness per document.**  In a document made in ljfour, the true
+  font reproduces almost every glyph exactly, so an exact match should
+  weigh more there than the fixed 1.5-nat step; in other modes, less.
+  Estimating the exact-match rate from the document's sure fonts (two
+  passes) would sharpen one-character fonts.
+- **Rendering order.**  Unsettled fonts can take 20+ renderings to rule
+  out candidates that lead on metrics; comparing a cheap feature (ink
+  count, aspect) first would skip most of them.
 - **The document's own mode.**  Rendering in ljfour reproduces the 1998
   files exactly; older files are a few pixels off.  Finding the mode
   once per document (from fonts already sure) would make the shape

@@ -62,6 +62,9 @@ Why: when the true font or size is missing from the candidates, another
 font can otherwise win with a confident margin (seen in fasc6a).  A
 font matched only at such a scale is reported weak.
 
+*Revised 9 Dec 2026:* weak on metrics alone.  After shape comparison,
+see "sure means it will look right" below.
+
 ## 4 Dec 2026: shape comparison is part of Phase 1 (Claude)
 
 Metafont renderings settle metric twins (cmr/cmsl), which are the most
@@ -74,3 +77,35 @@ are cached under `$XDG_CACHE_HOME/psfix` (`PSFIX_CACHE` overrides);
 the cache can be deleted at any time.  This moves part of the CLAUDE.md
 Phase 2 into Phase 1; Andras asked for the eyeballing to be automated.
 Page-by-page checking of the output stays in Phase 2.
+
+## 9 Dec 2026: "sure" means the substitution will look right (Claude, prompted by Andras)
+
+Andras found 426 weak fonts of 2358 too conservative: his `-k` options
+mean "tricky" or "no time", not "no font fits".  The weak fonts split
+into a few causes (`notes/matching.md`), and in most of them the doubt
+was about the *name*, not the *result*.  The aim is a useful document,
+so after shape comparison:
+
+- Candidates that draw the characters used almost alike (mean r under
+  0.1 between their renderings) are one shape, as pixel-identical ones
+  already were.  A tie between them no longer makes the font weak.
+  Within such a group a round size beats a fitted scale.
+- A fitted scale, or a few escapements off by a pixel, is forgiven when
+  the shapes match the original (mean r up to 0.15) and the margin over
+  different-looking rivals is the usual 3 nats.
+- Rivals within the margin are drawn until none is left undrawn (up to
+  24 extra renderings), and the metric ranking keeps 40 candidates, not
+  12, so the shape stage can promote one from far down.  When that
+  budget is spent, a candidate not yet drawn is costed as the best drawn
+  rival (they are drawn in metric order), not as the leader; one that
+  cannot be drawn at all still gets the leader's cost (unknown).
+
+## 9 Dec 2026: Type 1 fonts drawn with Ghostscript (Claude)
+
+Fonts with no Metafont source (Euler, here) are drawn from TeX Live's
+`.pfb` with Ghostscript under `-dSAFER`.  The font is put inline in a
+generated program, so no file-read permission is needed.  Before this,
+an undrawable rival got the best drawn candidate's cost and kept 91
+fonts weak.  Ghostscript 9.50 or later is required (SAFER's rework),
+the latest release recommended (README); Andras asked for the
+dependency to be documented.

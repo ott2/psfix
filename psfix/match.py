@@ -44,7 +44,7 @@ BOX_COST = {-1: 3.2, 0: 0.0, 1: 0.37, 2: 1.57, 3: 3.2}
 BOX_CAP = 3.9
 SURE_MARGIN = 3.0        # nats between the best and the best rival
 POOR_MEAN = 1.0          # mean escapement error (px) above which nothing fits
-KEEP_RANKED = 12
+KEEP_RANKED = 40       # the shape stage may promote a candidate from far down
 
 
 def dx_cost(d: int) -> float:
@@ -84,6 +84,7 @@ class Match:
     ranked: list[Scored] = field(default_factory=list)   # best first, distinct shapes
     status: str = "none"     # "sure", "weak", or "none" (keep as bitmap)
     reason: str = ""
+    kind: str = ""           # which rule set the status: see judge()
 
     @property
     def best(self) -> Scored | None:
@@ -198,23 +199,23 @@ def judge(match: Match) -> Match:
     best = match.best
     n = len(match.font.glyphs)
     if best is None:
-        match.status, match.reason = "none", "no candidate has all its characters"
+        match.status, match.reason, match.kind = "none", "no candidate has all its characters", "none"
         return match
     mean = best.dx_error / max(n, 1)
     if mean > POOR_MEAN:
-        match.status = "none"
+        match.status, match.kind = "none", "poor"
         match.reason = f"poor fit (escapements off by {mean:.2f} px on average)"
     elif mag_prior(best.cand.mag) >= PRIOR_FREE:
-        match.status = "weak"
+        match.status, match.kind = "weak", "odd"
         match.reason = f"fits only at an odd size, {best.cand.size_pt:.2f}pt"
     elif n - best.dx_exact > 1 + 0.1 * n:
-        match.status = "weak"
+        match.status, match.kind = "weak", "dx"
         match.reason = f"only {best.dx_exact} of {n} escapements fit exactly"
     elif match.margin >= SURE_MARGIN:
-        match.status = "sure"
+        match.status, match.kind = "sure", "margin"
         match.reason = f"margin {match.margin:.1f} over {match.rival.cand if match.rival else 'none'}"
     else:
-        match.status = "weak"
+        match.status, match.kind = "weak", "close"
         how = "" if match.rival.rendered else ", shape unknown"
         match.reason = f"{match.rival.cand} fits about as well (margin {match.margin:.1f}{how})"
     if best.rendered:

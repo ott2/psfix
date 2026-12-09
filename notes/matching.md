@@ -187,3 +187,58 @@ Lessons, now rules in the code:
   fitted scales also try the nearest whole or half point.
 - pkfix-helper's scales include the DVI magnification
   (`\magnification`), psfix's don't; compare accordingly.
+
+## 9 Dec 2026: why so many weak, and what changed (Claude, for Andras)
+
+Andras: 426 weak of 2358 seemed too many.  Tallied by the rule that made
+each weak (eval9; the 373 printed, i.e. all but the 53 weak fonts that
+agreed with a hint or the truth):
+
+| cause | fonts |
+|---|---|
+| rival of the same family within 3 nats, drawn | 114 |
+| rival of another family, drawn | 76 |
+| rival not drawn (Euler: no Metafont source; or past the render limit) | 91 |
+| fits only at a fitted (odd) size | 60 |
+| more than 1 + 10% of escapements off | 22 |
+| shapes poor, or best not drawable | 10 |
+
+Measured on those fonts: 67 had a best candidate reproducing the
+original pixel for pixel; 79 of the odd-size and escapement cases had
+shapes matching to mean r < 0.15; 53 rivals drew the characters used
+within mean r 0.05 of the best.  The doubt was mostly about the name,
+not about what the PDF would look like.  Changes (decisions.md, 9 Dec):
+
+- Euler drawn from Type 1 with Ghostscript, via pdftex.map (eurm6 and
+  eurm8 use eurm7.pfb there, as in a pdfTeX PDF).
+- Look-alike rivals (mean r < 0.1 between renderings) are one shape;
+  within them a round size beats a fitted one (Report-611 `FE`).
+- Odd sizes and missed escapements forgiven when shapes match (r ≤ 0.15).
+- More candidates reach the shape stage (40 kept, 24 extra drawings);
+  once the budget is spent, an undrawn candidate counts as no better
+  than the best drawn rival.  thesis.ps `Fy` was cmbx12 at a fitted
+  2.1056X only because cmbx10 @2.488X (Andras's choice, closer) was 13th
+  on metrics and never drawn.
+
+| | eval9 | eval14 |
+|---|---|---|
+| sure | 1900 | 2132 |
+| weak | 426 | 194 |
+| truth: right and sure | 137 | 152 |
+| truth: wrong and sure | 0 | 0 |
+| hints: agree (sure) | 122 | 156 |
+| hints: kept, now named with confidence | 37 | 62 |
+| hints: sure disagreements | 29 | 46 |
+
+Of the 46 sure disagreements, psfix's choice renders closer to the
+original in 43, equally close in 2, and further in 1: diss.ps `FT`,
+eufm9 @1.3X (r 0.096) against the hint eufm10 @1.2X (r 0.056).  eufm9 has
+no Type 1 of its own (pdftex.map draws it from eufm10.pfb), so its
+"rendering" is eufm10 scaled, and shape evidence between Euler sizes is
+weak.  Not fixed.
+
+The 194 left: mostly one- to three-character fonts with a
+different-looking rival within 3 nats, in documents not made in ljfour
+(no exact matches, so r of 0.15 against 0.25 is only about 1 nat per
+glyph); 23 odd sizes whose shapes don't match well; the chess fonts.
+Wall time 70 s for the corpus with a warm cache.
