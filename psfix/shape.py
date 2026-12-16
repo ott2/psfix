@@ -32,6 +32,14 @@ certain:
 - A best match whose shapes still differ a lot (mean r over
   ``POOR_SHAPE``) is weak, and so is one that could not be drawn.
 
+Once a candidate is drawn, its rendering shows where the TFM box is
+not tight: the TFM box of a symbol (a centred dot, a circle piece, a big
+operator) can be far from its ink, so the TFM made even the true font
+pay the cap there.  For those glyph edges the box cost compares the
+original's ink with the rendering's instead (``ink_box_cost``).  The
+shape comparison aligns ink boxes, so the box is the only evidence of
+vertical position.
+
 The leading candidates are drawn until the best and its rival both have
 shape evidence (or cannot be drawn: those get the best drawn
 candidate's cost, so they stay rivals and keep the font flagged).
@@ -45,8 +53,8 @@ from pathlib import Path
 from . import bitmap, candidates, render
 from .bitmap import Image
 from .candidates import PRIOR_FREE, mag_prior
-from .match import (SURE_MARGIN, Match, Scored, _score, distinct, judge, pk_resolution,
-                    same_shape)
+from .match import (SURE_MARGIN, Match, Scored, _score, box_cost, distinct, judge,
+                    pk_resolution, same_shape)
 
 SHAPE_ONLY_WINDOW = 0.12   # magnifications tried around the one the ink height suggests
 
@@ -60,6 +68,19 @@ MAX_EXPLORE = 60       # the same, while the leader's shapes are poor (r over PO
 POOR_SHAPE = 0.25      # mean r above which the best match is not trusted
 GOOD_SHAPE = 0.15      # mean r up to which an odd size or a missed escapement is forgiven
 LOOKALIKE = 0.1        # mean r between two renderings below which they look the same
+
+# Ink top or bottom of the original minus the rendering's (px) -> cost.
+# Measured on fonts named by dvips comments (4038 glyphs, ljfour): 99.5%
+# equal.  On fonts named sure by a margin of 6 nats in documents of other
+# modes (48760 glyphs): 85% equal, 14% -1 (thinner strokes), 1.5% -2,
+# under 0.5% +1.  The one-pixel differences are systematic (a document's
+# mode makes many glyphs thinner at once), not independent per glyph: at
+# 1 nat each, cmr7 lost to cmbx10 at 0.7X over 9 glyphs of ph.ps (whose
+# ink edges happen to fall where the original's do).  So one pixel costs
+# little, as an overshoot does in the TFM model; two or more is evidence.
+INK_BOX_COST = {0: 0.0, -1: 0.3, 1: 0.3, -2: 2.0, 2: 2.0}
+INK_BOX_CAP = 3.9       # as match.BOX_CAP
+TIGHT = (0, 1)          # rendering's ink minus TFM box (px) where the TFM box is trusted
 
 
 def ratio(orig: Image, cand: Image | None) -> float:
@@ -75,6 +96,42 @@ def mean_ratio(a: dict[int, Image], b: dict[int, Image | None]) -> float:
     return sum(min(ratio(a[c], b[c]), 1.0) for c in a) / max(len(a), 1)
 
 
+def ink_edges(image: Image, voff: int) -> tuple[int, int] | None:
+    """Rows of ink above and below the baseline; ``voff`` is the top row's
+    height above it (dvips's and GF's convention alike)."""
+    box = image.ink_box()
+    if box is None:
+        return None
+    _, y0, _, y1 = box
+    return voff - y0, y1 - voff
+
+
+def ink_box_cost(orig: Image, orig_voff: int, cand, tfm_edges: tuple[float, float] | None = None) -> float:
+    """Box cost of one glyph, given a rendering (a GFGlyph, or None).
+
+    Per edge (top, bottom): where the rendering shows the TFM box to be
+    tight (its ink on the box or one pixel beyond, as for 81% of glyphs),
+    the TFM's evidence stands: it is the sharper measure, since ink almost
+    never falls inside a TFM box, and that separates neighbouring sizes.
+    Elsewhere (a centred dot, a circle piece, Devanagari's head line 3 px
+    above the TFM height) the original's ink is compared with the
+    rendering's: the TFM model would charge even an exact rendering.
+    """
+    a = ink_edges(orig, orig_voff)
+    b = ink_edges(cand.image, cand.voff) if cand is not None else None
+    if a is None and b is None:
+        return 0.0
+    if a is None or b is None:
+        return 2 * INK_BOX_CAP
+    cost = 0.0
+    for i, (o, r) in enumerate(zip(a, b)):
+        if tfm_edges is not None and round(r - tfm_edges[i]) in TIGHT:
+            cost += box_cost(o - tfm_edges[i])
+        else:
+            cost += INK_BOX_COST.get(o - r, INK_BOX_CAP)
+    return cost
+
+
 def glyph_cost(r: float) -> float:
     return 0.0 if r == 0 else NOT_EXACT + SHAPE_WEIGHT * min(r, SHAPE_CAP)
 
@@ -88,6 +145,7 @@ def refine(match: Match, compressed: bool, dpi: float, dvi_mag: int = 1000,
     originals = {c: bitmap.decode(g, compressed) for c, g in font.glyphs.items()}
     images: dict[str, dict[int, Image | None]] = {}
     tried: set[str] = set()
+    tfm_box: dict[str, float] = {}     # box costs from the TFM, before drawing
     dropped: set[str] = set()
 
     def draw(s: Scored) -> Scored:
@@ -104,7 +162,13 @@ def refine(match: Match, compressed: bool, dpi: float, dvi_mag: int = 1000,
         imgs = {c: (glyphs[c].image if c in glyphs else None) for c in originals}
         images[str(s.cand)] = imgs
         cost = sum(glyph_cost(ratio(originals[c], imgs[c])) for c in originals)
-        return replace(s, shape_cost=cost, rendered=True)
+        tfm_box[str(s.cand)] = s.box_cost
+        t = s.cand.tfm
+        ppu = pk_resolution(dpi, dvi_mag, s.cand.mag) / 72.27 * t.design_size
+        box = sum(ink_box_cost(originals[c], font.glyphs[c].voff, glyphs.get(c),
+                               (t.heights.get(c, 0.0) * ppu, t.depths.get(c, 0.0) * ppu))
+                  for c in originals)
+        return replace(s, shape_cost=cost, box_cost=box, rendered=True)
 
     lim = match.ranked[0].total + WINDOW
     new = [draw(s) if s.total < lim and len(tried) < MAX_RENDER else s for s in match.ranked]
@@ -143,9 +207,17 @@ def refine(match: Match, compressed: bool, dpi: float, dvi_mag: int = 1000,
         if spent:
             rivals = [s.shape_cost for s in drawn if not same(top.cand, s.cand)]
             skipped = max(floor, min(rivals, default=floor))
-        floored = [s if s.rendered else
-                   replace(s, shape_cost=floor if str(s.cand) in tried else skipped)
-                   for s in new if str(s.cand) not in dropped]
+        # A drawn candidate's box cost is measured against its rendering,
+        # an undrawn one's against its TFM.  A metric twin of the leader
+        # (the same TFM box evidence) takes the leader's measured box
+        # cost, so that drawing the leader does not by itself put the
+        # twin behind; other candidates keep their TFM's evidence.
+        twin_box = tfm_box.get(str(top.cand))
+
+        def undrawn(s: Scored) -> Scored:
+            box = top.box_cost if twin_box is not None and abs(s.box_cost - twin_box) < 1e-9 else s.box_cost
+            return replace(s, shape_cost=floor if str(s.cand) in tried else skipped, box_cost=box)
+        floored = [s if s.rendered else undrawn(s) for s in new if str(s.cand) not in dropped]
         ranked = distinct(floored, same)
         # A look-alike at a round size is a likelier name than a fitted
         # scale that draws the same characters (Report-611 FE: cmsy8 at
@@ -177,7 +249,13 @@ def refine(match: Match, compressed: bool, dpi: float, dvi_mag: int = 1000,
         cap = MAX_EXPLORE if explore else MAX_EXTRA
         lim = best.total + SURE_MARGIN
         pool = new if explore else result.ranked
-        lead = [s for s in pool if not s.rendered and str(s.cand) not in tried and s.total < lim]
+        # Undrawn candidates are judged by their TFM box, drawn ones by
+        # their rendering where the TFM box is not tight; one that could
+        # come within the margin once its box is measured as well as the
+        # leader's is worth drawing (thesis.ps Fy: cmbx10 at 2.488X, behind
+        # cmbx12 at a fitted 2.1056X).
+        lead = [s for s in pool if not s.rendered and str(s.cand) not in tried
+                and s.total - max(0.0, s.box_cost - best.box_cost) < lim]
         if not lead:
             break
         if extra >= cap:

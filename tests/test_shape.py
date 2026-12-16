@@ -41,8 +41,9 @@ def with_bitmaps(font: BitmapFont, image: Image) -> BitmapFont:
     return BitmapFont(font.id, font.nchars, font.maxcode, glyphs, font.span)
 
 
-def renderer(drawings: dict[str, Image | None]):
-    """A stand-in for render.render: every glyph of font NAME is drawings[NAME]."""
+def renderer(drawings: dict[str, Image | None], voffs: dict[int, int] | None = None):
+    """A stand-in for render.render: every glyph of font NAME is drawings[NAME],
+    with its top row at voffs[code] (0 if not given) above the baseline."""
     calls = []
 
     def render(name, resolution, cache=None, design_pt=None):
@@ -50,7 +51,7 @@ def renderer(drawings: dict[str, Image | None]):
         image = drawings.get(name)
         if image is None:
             return None
-        return {c: GFGlyph(c, image, 0, 0) for c in range(256)}
+        return {c: GFGlyph(c, image, 0, (voffs or {}).get(c, 0)) for c in range(256)}
     render.calls = calls
     return render
 
@@ -59,7 +60,7 @@ class RefineTest(unittest.TestCase):
     def refine(self, image, drawings, tfms=(ROMAN, SLANTED, SANS)):
         font = with_bitmaps(font_from(ROMAN), image)
         m = match.match_font(font, list(tfms), DPI)
-        r = renderer(drawings)
+        r = renderer(drawings, {c: g.voff for c, g in font.glyphs.items()})
         return shape.refine(m, False, DPI, renderer=r), r
 
     def test_twins_settled_by_shape(self):
@@ -74,6 +75,37 @@ class RefineTest(unittest.TestCase):
         m, _ = self.refine(UPRIGHT, {"xr10": UPRIGHT, "xsl10": UPRIGHT, "xss10": OTHER})
         self.assertEqual(m.status, "sure")
         self.assertNotIn("xsl10", [s.cand.name for s in m.ranked])
+
+    def test_box_of_a_drawn_candidate_is_its_rendering(self):
+        # A symbol whose TFM height is far above its ink (a centred dot):
+        # the TFM makes the true font pay the box cap; its rendering puts
+        # the ink where the original's is.  The rival's TFM box predicts
+        # the ink, but it draws something else.
+        dot = tfm("xsy10", 10.0, {65: WIDTHS_A[65]}, height=0.7)
+        other = tfm("xmi10", 10.0, {65: WIDTHS_A[65]}, height=4 / 83.0)
+        font = font_from(dot, codes=[65])
+        font.glyphs[65] = replace(font.glyphs[65], voff=4, height=4)
+        font = with_bitmaps(font, OTHER)
+        m = match.match_font(font, [dot, other], DPI)
+        self.assertEqual(m.best.cand.name, "xmi10")         # by the TFM boxes
+        r = renderer({"xsy10": OTHER, "xmi10": UPRIGHT}, {65: 4})
+        m = shape.refine(m, False, DPI, renderer=r)
+        self.assertEqual((m.best.cand.name, m.status), ("xsy10", "sure"))
+        self.assertEqual(m.best.box_cost, 0.0)
+
+    def test_ink_box_cost(self):
+        g = GFGlyph(65, OTHER, 0, 4)
+        self.assertEqual(shape.ink_box_cost(OTHER, 4, g), 0.0)
+        self.assertEqual(shape.ink_box_cost(OTHER, 3, g), 2 * shape.INK_BOX_COST[-1])
+        self.assertEqual(shape.ink_box_cost(OTHER, 9, g), 2 * shape.INK_BOX_CAP)
+        self.assertEqual(shape.ink_box_cost(OTHER, 4, None), 2 * shape.INK_BOX_CAP)
+        # OTHER has ink 4 rows above the baseline, none below.  A tight TFM
+        # box (the rendering on it) keeps the TFM's evidence: the original
+        # one row lower falls inside the box, which TeX fonts rarely do.
+        self.assertEqual(shape.ink_box_cost(OTHER, 3, g, (4.0, 0.0)),
+                         match.box_cost(-1) + match.box_cost(1))
+        # A TFM box far from the ink is not used: an exact rendering costs 0.
+        self.assertEqual(shape.ink_box_cost(OTHER, 4, g, (9.0, 3.0)), 0.0)
 
     def test_unknown_shape_keeps_the_doubt(self):
         m, _ = self.refine(UPRIGHT, {"xr10": UPRIGHT, "xss10": OTHER})   # xsl10 not drawable

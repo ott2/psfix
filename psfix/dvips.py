@@ -40,7 +40,8 @@ class Glyph:
     code: int
     width: int        # bitmap width, pixels
     height: int       # bitmap height, pixels
-    hoff: int         # pixels from the left edge of the bitmap to the reference point
+    hoff: int         # x of the bitmap's left edge, from the reference point (tex.pro's Cx;
+                      # the negative of GF's hoff)
     voff: int         # pixels from the top edge of the bitmap to the baseline
     dx: int           # escapement, whole pixels
     bitmap: bytes = field(repr=False)  # raw bitmap bytes, without the trailer

@@ -365,3 +365,73 @@ disagreement: purelyFunctional `Fm`, cmmi10 at 0.9X for his cmmi9 (both
 9pt; this is the rule working as intended).  Before the limits in
 decisions.md, 40 fonts were renamed and 6 agreements were lost, mostly
 to look-alikes at another size.
+
+## 16 Dec 2026: kinds of doubt, and the box of a drawn candidate (Claude, for Andras)
+
+Andras asked whether "123" against "*^+" (a doubt about which
+characters these are) can be told from two slightly different "123"s (a
+doubt about size or variant).  For the 112 weak fonts outside Knuth's
+drafts (eval28), the best and its rival were rendered and compared with
+the original (fit) and with each other (between), with ad hoc cut-offs
+(`scratch/rival_kind.py`, `rival_classes.py`):
+
+| kind | fonts |
+|---|---|
+| variant: between <= the best's fit (the original cannot tell them apart) | 59 |
+| decided by shape: the best fits (r <= 0.15), the rival is far off | 17 |
+| conflict: the rival's shapes fit better, metrics or priors win | 15 |
+| doubt: the best fits poorly and the rival differs | 21 |
+
+The TFM coding scheme is a poor identity signal (cmr6 and cmr5 differ
+in it: "TEX TEXT" against "TEX TEXT WITHOUT F-LIGATURES").
+
+**Why "decided by shape" fonts were weak: the TFM box.**  survey `Fb`
+(a centred dot): cmsy10 at 1.2X draws it with r 0.003, its rival
+cmmi8 at 1.44X with r 0.60, yet the margin was 0.0: cmsy10 paid the box
+cap on both edges (7.8 nats), as the dot's TFM box (up to the axis and
+beyond) is far from its ink.  The same for lcircle10 (coffman-even
+`Fj`), lasy10, cmex10.
+
+How well a rendering of the true font predicts the original's ink
+(`scratch/ink_box_deltas.py`, `ink_box_deltas2.py`):
+
+- fonts named by dvips comments (4038 glyphs, mostly ljfour): top and
+  bottom equal for 99.5%, left bearing 98.4%;
+- fonts named sure by 6 nats in documents of other modes (48760
+  glyphs): 85% equal, 14% one pixel thinner in the original, 1.5% two.
+
+(dvips's `hoff`, read as `128 - x`, is tex.pro's `Cx`: the x of the
+bitmap's left edge, the negative of GF's `hoff`.)
+
+Steps, with the corpus outside the drafts (2240 fonts; eval28 had sure
+2130, weak 110, truth 101 right sure and 1 right weak):
+
+1. Box against the rendering for drawn candidates, at 1 nat a pixel,
+   undrawn ones floored at the leader's box: sure 2062.  The floor made
+   hundreds of one-glyph candidates tie ("margin 0.0, shape unknown").
+2. The floor only for twins of the leader (same TFM box evidence):
+   sure 2138, but 19 fonts sure before became weak, cmr7 losing to
+   cmbx10 at 0.7X: one-pixel differences are systematic in a document
+   made in another mode.  At 0.3 nats a pixel: sure 2130, but the
+   asymmetry that told cmr6 from cmr5 at 1.095X was lost.
+3. Per edge: the TFM's evidence where the rendering shows the TFM box
+   tight, the rendering's ink elsewhere.  "Tight" as the whole overshoot
+   range (-1 to +3) charged fasc6a's Devanagari 3.2 nats a glyph with an
+   exact rendering (head line 3 px above the TFM height), and named it
+   bold: sure and WRONG.  Tight as 0 or +1 only (81% of glyphs): sure
+   2136, weak 104, truth 102 right sure, drafts as before (eval33).
+4. thesis `Fy` then went from cmbx10 at 2.488X (the hint) to cmbx12 at
+   a fitted 2.1056X: the undrawn round size was judged by its TFM box
+   against the fitted one's rendering, and not drawn.  Drawing undrawn
+   candidates that could come within the margin with the leader's box
+   fixes it (eval34): sure 2133, weak 107, truth 102 right sure, hints
+   agree 166 (164), DISAGREE 52 (52), drafts unchanged.  The corpus run
+   takes 189 s instead of 133 s once the renderings are cached.
+
+Now sure: survey `Fb`, reach_local_order_sct `Fd` (both as hinted),
+C107 `Fb` (cmsy8: the rival that fitted r 0.18 against 0.66),
+O-1994-5 `Fp`, praaa56pp `FH`, Report-611 `Fx`, J60 `Fc`.  Newly weak:
+four, each a close call between sizes or between cmr and cmss with
+middling fits everywhere (J60 `Fv`, natural `FD`, GrMcC-apal96 `FE`,
+J60 `Fo`).
+
