@@ -124,6 +124,8 @@ def decide(dvi: DvipsFile, names: list) -> list[Decision]:
         if not n.substitute:
             d.kept = {"keep": "kept as a bitmap by the mapping file",
                       "none": "not named"}.get(n.status, f"{n.status}: {n.reason}")
+            if n.status == "weak" and n.choice:
+                d.kept = "weak; " + n.choice.removeprefix("kept: ")
         elif font.scope:
             d.kept = "in an embedded figure or section (not handled yet)"
         elif font.scale != 1.0:

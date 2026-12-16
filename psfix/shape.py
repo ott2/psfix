@@ -168,7 +168,8 @@ def refine(match: Match, compressed: bool, dpi: float, dvi_mag: int = 1000,
         box = sum(ink_box_cost(originals[c], font.glyphs[c].voff, glyphs.get(c),
                                (t.heights.get(c, 0.0) * ppu, t.depths.get(c, 0.0) * ppu))
                   for c in originals)
-        return replace(s, shape_cost=cost, box_cost=box, rendered=True)
+        return replace(s, shape_cost=cost, box_cost=box, rendered=True,
+                       fit=mean_ratio(originals, imgs))
 
     lim = match.ranked[0].total + WINDOW
     new = [draw(s) if s.total < lim and len(tried) < MAX_RENDER else s for s in match.ranked]
@@ -287,7 +288,51 @@ def refine(match: Match, compressed: bool, dpi: float, dvi_mag: int = 1000,
     result.alike = sorted(looks, key=Scored.key)
     if looks and result.status == "sure":
         result.reason += f"; {result.alike[0].cand} looks the same"
+    if result.status != "sure":
+        result.doubt, result.doubt_reason = doubt(result, originals, images)
     return result
+
+
+# Two renderings this much further apart than the best is from the
+# original still count as alike: r is measured to about 0.02.
+VARIANT_SLACK = 0.02
+
+
+def doubt(m: Match, originals: dict[int, Image], images: dict[str, dict[int, Image | None]],
+          names=render.glyph_names) -> tuple[str, str]:
+    """What kind of doubt a font that is not sure is in: ("variant", why)
+    when the best and its rival draw the characters used alike, as far as
+    the original can tell (the renderings are no further apart than the
+    best is from the original), so that either gives the same-looking
+    output (cmr6 against cmr5 at 1.095X); ("identity", why) when they draw
+    something visibly different (a centred dot against an asterisk);
+    ("", "") when a rendering is missing.  A best that fits poorly (r over
+    ``POOR_SHAPE``) is never a variant: the original says little then.  Glyph names from the Type 1
+    encodings, where both fonts have them, say which characters differ.
+
+    Measured on the corpus (notes/matching.md, 16 Dec 2026): of 112 weak
+    fonts outside Knuth's drafts, 59 were variants.
+    """
+    best, rival = m.best, m.rival
+    if best is None or rival is None or not best.rendered or not rival.rendered:
+        return "", ""
+    ib, ir = images.get(str(best.cand)), images.get(str(rival.cand))
+    if ib is None or ir is None:
+        return "", ""
+    fit = best.fit if best.fit is not None else mean_ratio(originals, ib)
+    complete = all(ib[c] is not None and ir[c] is not None for c in originals)
+    between = mean_ratio(ib, ir) if complete else 1.0
+    if fit <= POOR_SHAPE and between <= max(fit, LOOKALIKE) + VARIANT_SLACK:
+        return "variant", (f"{rival.cand} draws them alike (r {between:.2f} between the two, "
+                           f"{fit:.2f} from the original)")
+    nb, nr = names(best.cand.name), names(rival.cand.name)
+    pairs = [(nb.get(c), nr.get(c)) for c in sorted(originals)] if nb and nr else []
+    other = [(a, b) for a, b in pairs if a != b]
+    if other:
+        shown = ", ".join(f"{a or '?'}/{b or '?'}" for a, b in other[:3])
+        return "identity", f"{rival.cand} draws other characters ({shown})"
+    return "identity", (f"{rival.cand} draws them differently (r {between:.2f} between the two, "
+                        f"{fit:.2f} from the original)")
 
 
 def unusable_escapements(font) -> str | None:

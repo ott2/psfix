@@ -312,3 +312,44 @@ easiest to fix this in psfix."  `fix` now reverses them by default
   Ascend`.  Files split into dvips sections (fonts loaded between pages)
   would be left last first, with a note; none are in the corpus.
 - Checked: the 5 PDFs have the title on page 1 and the right page count.
+
+## 16 Dec 2026: what `fix` does with weak fonts (Andras; details Claude)
+
+Andras: "try to avoid adding unusual fonts not already in the include
+set when a common font would do nearly as well (in particular for
+few-glyph cases), and also try to avoid bitmaps unless we really could
+only replace them with an unusual font."  The default (`naming.choose`):
+
+- **Common** = in the set psfix searches by default (the default
+  directories plus the mapping's `include`), or of a family another sure
+  font of the document uses.  **Unusual** = only in the extended set.
+  Rare default families (lcircle, euex, cmtex) count as common: they are
+  in the include set, and the family prior already prefers cm* among
+  equals.
+- A weak font is replaced by the best of the drawn candidates within the
+  sure margin whose shapes fit (r <= `POOR_SHAPE`, 0.25) and that are
+  common (with a Type 1 version, if any has one).
+- It stays a bitmap when no candidate within the margin draws its
+  characters (r > 0.25: a replacement would print other characters;
+  the sure fonts of the same documents fit at a median r of 0.04-0.09,
+  90% under 0.17), or when only unusual fonts do.
+- A sure font with an unusual name is renamed to a common look-alike at
+  the same size, if one exists (none in the corpus).
+- `--accept-weak` (every weak font by its best guess) and `--sure-only`
+  (none) remain.
+
+The kind of doubt (`shape.doubt`) is reported, not used to decide:
+"variant" when the rival's rendering is no further from the best's than
+the best is from the original (and the best fits), "identity" otherwise,
+with glyph names from the Type 1 encodings where they differ.  `fix`
+counts variants and lists identity guesses as worth a look; its exit
+status is 1 when there is one, or a font kept for doubt.
+
+Corpus without Knuth's drafts (eval38): of 107 weak fonts, 79 are
+replaced (32 variants, 41 identity, 6 unclassified) and 28 kept (no
+shapes fit).  Of the replaced ones with a hint: 5 agree, 8 were `-k`
+(gains), 6 disagree; rendering favours psfix's choice in 5 of those 6
+(BKK `Fp` cmsy6 r 0.04 against the hint's cmsy7 r 0.21; conn `Fb`
+cmsl10 0.11 against cmti10 0.23; ...) and thesis `Fm` is a tie (cmmi10
+0.152, cmti10 0.158), listed as worth a look.
+

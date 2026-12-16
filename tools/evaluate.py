@@ -81,6 +81,42 @@ def installed(name: str) -> bool:
     return bool(candidates.find_tfms(name)) or (p is not None and name in p)
 
 
+def verdict_of(font, f, hints, cand, m, shapes: bool) -> tuple[str, str, str]:
+    """(kind, verdict, detail) for naming ``font`` by ``cand``: kind "truth"
+    (the DVIPSBitmapFont comment), "hint" (Andras's option), or ""."""
+    if font.comment:
+        c = font.comment
+        ok = (cand is not None and m.status != "none" and cand.name == c.tfm
+              and abs(cand.size_pt / c.size_pt - 1) < 0.01)
+        tied = any(s.cand.name == c.tfm and abs(s.cand.size_pt / c.size_pt - 1) < 0.01
+                   for s in m.tied())
+        same = (not ok and shapes and cand is not None and m.status != "none"
+                and looks_same(font, f, cand, c.tfm, c.size_pt))
+        # The true font is not installed, and psfix's choice draws the
+        # original's shapes well: a stand-in, not an error.
+        stand_in = (not ok and not same and installed(c.tfm) is False and m.fit is not None
+                    and m.fit <= shape.GOOD_SHAPE and m.status != "none")
+        v = ("right" if ok else "equivalent" if same else "stand-in" if stand_in
+             else "truth-tied" if tied else "WRONG")
+        return "truth", v, "" if ok else f" truth={c.tfm} {c.size_pt:g}pt"
+    if font.key in hints:
+        name, mag = hints[font.key]
+        if name == "keep":
+            return "hint", "gain" if m.status == "sure" else "kept", ""
+        # pkfix-helper's scale includes the DVI magnification.
+        agree = cand is not None and cand.name == name and (
+            mag is None or abs(cand.mag * f.mag / 1000 / mag - 1) < 0.01)
+        same = False
+        if not agree and shapes and cand is not None and m.status != "none" and mag:
+            hint_t = candidates.find_tfms(name)
+            if hint_t:
+                size = hint_t[0].design_size * mag / (f.mag / 1000)
+                same = looks_same(font, f, cand, name, size)
+        v = "agree" if agree else "equivalent" if same else "DISAGREE"
+        return "hint", v, "" if agree else f" hint={name}@{mag if mag else '*'}"
+    return "", "", ""
+
+
 def describe(m: match.Match, b=None) -> str:
     b = b or m.best
     if b is None:
@@ -132,49 +168,39 @@ def main(argv: list[str]) -> int:
         alts = dict(zip(final, naming.fewer_fonts(
             [(font, m, m.best.cand.name if m.best else None, m.status == "sure")
              for font, m in zip(f.fonts, final.values())]))) if context else {}
+        # As naming.name_fonts does: the default action for weak fonts,
+        # and common look-alikes for sure fonts with an unusual name.
+        names = [naming.Naming(font, "guess", final[font.key].status,
+                               (alts.get(font.key) or final[font.key].best).cand
+                               if final[font.key].best else None, final[font.key], "")
+                 for font in f.fonts]
+        chosen = {n.font.key: n for n in naming.choose(names)}
         for font in f.fonts:
             m = final[font.key]
             b = alts.get(font.key) or m.best
             if b is not m.best:
                 tot["renamed to a TFM already used"] += 1
+            n = chosen[font.key]
+            if m.status == "sure" and b is not None and n.cand != b.cand:
+                tot["renamed to a common look-alike"] += 1
             tot["fonts"] += 1
             tot[m.status] += 1
-            verdict = ""
-            if font.comment:
-                c = font.comment
-                ok = (b is not None and m.status != "none" and b.cand.name == c.tfm
-                      and abs(b.cand.size_pt / c.size_pt - 1) < 0.01)
-                tied = any(s.cand.name == c.tfm and abs(s.cand.size_pt / c.size_pt - 1) < 0.01
-                           for s in m.tied())
-                same = (not ok and shapes and b is not None and m.status != "none"
-                        and looks_same(font, f, b.cand, c.tfm, c.size_pt))
-                # The true font is not installed, and psfix's choice draws
-                # the original's shapes well: a stand-in, not an error.
-                stand_in = (not ok and not same and installed(c.tfm) is False and m.fit is not None
-                            and m.fit <= shape.GOOD_SHAPE and m.status != "none")
-                verdict = ("right" if ok else "equivalent" if same else "stand-in" if stand_in
-                           else "truth-tied" if tied else "WRONG") + f"[{m.status}]"
-                tot[f"truth {verdict}"] += 1
-                if not ok:
-                    verdict += f" truth={c.tfm} {c.size_pt:g}pt"
-            elif font.key in hints:
-                name, mag = hints[font.key]
-                if name == "keep":
-                    verdict = "gain" if m.status == "sure" else "kept"
+            kind, v, detail = verdict_of(font, f, hints, b.cand if b else None, m, shapes)
+            verdict = f"{v}[{m.status}]{detail}" if kind else ""
+            if kind:
+                tot[f"{kind} {v}[{m.status}]"] += 1
+            if m.status == "weak":
+                doubt = m.doubt or "unknown"
+                action = "replaced" if n.accepted else "kept"
+                tot[f"weak {doubt}, {action}"] += 1
+                if n.accepted:
+                    k2, v2, d2 = verdict_of(font, f, hints, n.cand, m, shapes)
+                    if k2:
+                        tot[f"weak replaced: {k2} {v2}"] += 1
+                    verdict += f" | fix: {n.cand} {v2}{d2}"
                 else:
-                    # pkfix-helper's scale includes the DVI magnification.
-                    agree = b is not None and b.cand.name == name and (
-                        mag is None or abs(b.cand.mag * f.mag / 1000 / mag - 1) < 0.01)
-                    same = False
-                    if not agree and shapes and b is not None and m.status != "none" and mag:
-                        hint_t = candidates.find_tfms(name)
-                        if hint_t:
-                            size = hint_t[0].design_size * mag / (f.mag / 1000)
-                            same = looks_same(font, f, b.cand, name, size)
-                    verdict = ("agree" if agree else "equivalent" if same else "DISAGREE") + f"[{m.status}]"
-                    if not agree:
-                        verdict += f" hint={name}@{mag if mag else '*'}"
-                tot[f"hint {verdict.split(' ')[0]}"] += 1
+                    verdict += f" | fix: {n.choice}"
+                verdict += f" | {doubt}: {m.doubt_reason}"
             if verbose or "WRONG" in verdict or "DISAGREE" in verdict or (
                     m.status != "sure" and "agree" not in verdict and "right" not in verdict
                     and "equivalent" not in verdict):

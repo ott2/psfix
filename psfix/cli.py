@@ -32,6 +32,16 @@ def describe(n: Naming) -> str:
     return f"{n.cand} ({n.cand.size_pt:.4g}pt)"
 
 
+def evidence(n: Naming) -> str:
+    """The reason, with the kind of doubt and fix's choice for a weak font."""
+    text = n.reason
+    if n.match is not None and n.match.doubt and n.status != "sure":
+        text += f"; {n.match.doubt}: {n.match.doubt_reason}"
+    if n.choice:
+        text += f"; fix: {n.choice}"
+    return text
+
+
 def report(dvi: dvips.DvipsFile, names: list[Naming], out=None) -> None:
     out = out or sys.stdout
     counts = {k: sum(n.status == k for n in names) for k in ("sure", "weak", "none", "keep")}
@@ -39,12 +49,14 @@ def report(dvi: dvips.DvipsFile, names: list[Naming], out=None) -> None:
     print(f"{dvi.path.name if dvi.path else 'input'}: {dvi.creator or 'unknown creator'}, "
           f"{dvi.resolution[0]} dpi, {len(names)} bitmap fonts: {what}", file=out)
     rows = [(n.font.key, n.status + ("*" if n.accepted else ""), describe(n), n.source,
-             str(len(n.font.glyphs)), chars(n.font), n.reason)
+             str(len(n.font.glyphs)), chars(n.font), evidence(n))
             for n in naming.least_certain_first(names)]
     head = ("font", "status", "name", "from", "n", "characters", "evidence")
     widths = [max(len(r[i]) for r in rows + [head]) for i in range(6)]
     for r in [head] + rows:
         print("  " + "  ".join(c.ljust(w) for c, w in zip(r, widths)) + "  " + r[6], file=out)
+    if any(n.accepted for n in names):
+        print("  (weak*: psfix fix replaces it, as shown after \"fix:\")", file=out)
     by_note: dict[str, list[str]] = {}
     for n in naming.least_certain_first(names):
         for note in n.notes:
@@ -123,7 +135,7 @@ def cmd_fix(args) -> int:
     dvi = dvips.read(path)
     m = mapping.load(path, [Path(p) for p in args.map])
     names = naming.name_fonts(dvi, m, shapes=not args.no_shapes, accept_weak=args.accept_weak,
-                              use_comments=not args.ignore_comments)
+                              use_comments=not args.ignore_comments, sure_only=args.sure_only)
     decisions = rewrite.decide(dvi, names)
     ps = rewrite.rewrite(dvi, decisions)
     order = ""
@@ -137,14 +149,28 @@ def cmd_fix(args) -> int:
         Path(args.ps).write_bytes(ps)
     rewrite.to_pdf(ps, out)
     kept = [d for d in decisions if not d.replaced]
+    guessed = [d for d in decisions if d.replaced and d.naming.status == "weak"]
+    variants = [d for d in guessed if d.naming.match and d.naming.match.doubt == "variant"]
+    check = [d for d in guessed if d not in variants]
     print(f"wrote {out}: {len(decisions) - len(kept)} of {len(decisions)} bitmap fonts "
-          f"replaced by Type 1 fonts" + order + (f"; {len(kept)} kept as bitmaps:" if kept else ""))
+          f"replaced by Type 1 fonts" + order)
+    if variants:
+        print(f"  {len(variants)} of them on a close call between fonts that draw the characters alike")
+    if check:
+        print(f"  {len(check)} of them on a guess worth a look:")
+        for d in sorted(check, key=lambda d: d.font.key):
+            doubt = d.naming.match.doubt_reason if d.naming.match and d.naming.match.doubt_reason \
+                else d.naming.reason
+            print(f"  {d.font.key:8} {describe(d.naming):28} {chars(d.font):24}  {doubt}")
+    if kept:
+        print(f"  {len(kept)} kept as bitmaps:")
     for d in sorted(kept, key=lambda d: (naming.ORDER.get(d.naming.status, 9), d.font.key)):
         print(f"  {d.font.key:8} {describe(d.naming):28} {chars(d.font):24}  {d.kept}")
-    if any(d.naming.status in ("weak", "none") for d in kept):
-        print(f"  details: psfix fonts {args.file}; to replace the weak guesses too, use"
-              f" --accept-weak, or set them in {mapping.document_map_path(path).name}")
-    return EXIT_OK if not kept or all(d.naming.status in ("sure", "keep") for d in kept) else EXIT_UNSURE
+    unsure = [d for d in kept if d.naming.status in ("weak", "none")] + check
+    if unsure:
+        print(f"  details: psfix fonts {args.file}; to settle a font, set it in"
+              f" {mapping.document_map_path(path).name}")
+    return EXIT_UNSURE if unsure else EXIT_OK
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -169,8 +195,12 @@ def build_parser() -> argparse.ArgumentParser:
     x.add_argument("--ps", metavar="OUT.ps", help="also keep the rewritten PostScript")
     x.add_argument("--map", action="append", default=[], metavar="M.toml",
                    help="mapping file (repeatable; FILE.psfix.toml beside the input is read last)")
-    x.add_argument("--accept-weak", action="store_true",
-                   help="replace weakly matched fonts too (by their best guess)")
+    w = x.add_mutually_exclusive_group()
+    w.add_argument("--accept-weak", action="store_true",
+                   help="replace every weakly matched font by its best guess (by default only "
+                        "where a common font draws its characters)")
+    w.add_argument("--sure-only", action="store_true",
+                   help="keep every weakly matched font as a bitmap")
     x.add_argument("--force", action="store_true", help="overwrite the output files")
     x.add_argument("--keep-order", action="store_true",
                    help="leave pages that dvips wrote last first (dvips -r) in that order")

@@ -60,6 +60,13 @@ def pfb_to_pfa(data: bytes) -> bytes:
     return b"".join(out)
 
 
+def glyph_names(pfa: bytes) -> dict[int, str]:
+    """Code -> glyph name, from the font's built-in encoding."""
+    clear = pfa.split(b"eexec", 1)[0]
+    return {int(c): g.decode("latin-1") for c, g in _ENCODING.findall(clear)
+            if g != b".notdef" and int(c) < 256}
+
+
 def font_info(pfa: bytes) -> tuple[str, tuple[float, float, float, float], list[int]]:
     """(FontName, FontBBox, codes with a glyph) from the font's clear-text part."""
     clear = pfa.split(b"eexec", 1)[0]

@@ -64,6 +64,7 @@ class Scored:
     dx_error: int        # total escapement error, px
     shape_cost: float = 0.0   # glyph-shape evidence, nats (see psfix.shape)
     rendered: bool = False    # whether shape_cost was measured
+    fit: float | None = None  # mean shape difference r from the original, if drawn
 
     @property
     def cost(self) -> float:
@@ -90,6 +91,12 @@ class Match:
     # under shape.LOOKALIKE between them) and fit nearly as well: the same
     # output under another name.
     alike: list[Scored] = field(default_factory=list)
+    # For a font that is not sure, what kind of doubt (psfix.shape.doubt):
+    # "variant" (the rival draws the characters used like the best, as far
+    # as the original shows), "identity" (it draws something else), or ""
+    # (not known); and in words.
+    doubt: str = ""
+    doubt_reason: str = ""
 
     @property
     def best(self) -> Scored | None:

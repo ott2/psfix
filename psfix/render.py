@@ -108,6 +108,22 @@ def font_map() -> dict[str, str]:
         return {}
 
 
+@functools.lru_cache(maxsize=512)
+def glyph_names(name: str) -> dict[int, str] | None:
+    """Code -> glyph name in the Type 1 version of TFM ``name`` (as pdfTeX's
+    map gives it), or None if there is none or it has no explicit encoding."""
+    if name not in font_map():
+        return None
+    pfb = find_pfb(name)
+    if pfb is None:
+        return None
+    try:
+        names = type1.glyph_names(type1.pfb_to_pfa(pfb.read_bytes()))
+    except (OSError, type1.Type1Error):
+        return None
+    return names or None
+
+
 def find_pfb(name: str) -> Path | None:
     """The Type 1 file pdfTeX would use for TFM ``name``, else ``name.pfb``."""
     if not _SAFE_NAME.match(name):

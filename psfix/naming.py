@@ -8,9 +8,25 @@ For each font, in order:
 3. else the matcher: metrics (``psfix.match``), then shapes
    (``psfix.shape``).
 
-Only fonts named with good evidence are substituted: those given in a
-map or comment, and guesses judged "sure".  Weak guesses are reported
-and kept as bitmaps unless the caller accepts them.
+Fonts named with good evidence are substituted: those given in a map
+or comment, and guesses judged "sure".  For weak guesses, the default
+(``choose``) aims at a useful document with few unusual fonts (Andras,
+16 Dec 2026):
+
+- a weak font is replaced when a *common* font draws its characters
+  (shapes within ``shape.POOR_SHAPE``) and fits nearly as well as the
+  best (within the sure margin): the best if it is common, else the best
+  common one;
+- it stays a bitmap when no candidate's shapes fit (a replacement would
+  print other characters), or when only unusual fonts fit;
+- common means in the set psfix searches by default (the default
+  directories, and the mapping's ``include`` patterns), or of a family
+  the document's sure fonts use; unusual means only in the extended set
+  (Devanagari, chess, Polish or Concrete Computer Modern, ...).
+
+A sure font whose name is unusual is renamed to a common look-alike at
+the same size, if there is one.  ``accept_weak`` replaces every weak
+font by its best guess instead; ``sure_only`` keeps them all.
 """
 
 from __future__ import annotations
@@ -34,7 +50,8 @@ class Naming:
     cand: Candidate | None = None
     match: Match | None = None
     reason: str = ""
-    accepted: bool = False      # a weak guess the user accepted
+    accepted: bool = False      # a weak guess to be substituted (``choose``, or the user)
+    choice: str = ""            # for a weak font: what is done with it, and why
     missing: str = ""           # the font dvips named, when it is not installed
     notes: list[str] = field(default_factory=list)   # why it may stay a bitmap (psfix.explain)
 
@@ -149,7 +166,8 @@ def guess(font: BitmapFont, dvi: DvipsFile, tfms: list, *, shapes: bool = True,
 
 def name_fonts(dvi: DvipsFile, mapping: Mapping | None = None, *, shapes: bool = True,
                cache: Path | None = None, accept_weak: bool = False,
-               use_comments: bool = True, extended: bool = True) -> list[Naming]:
+               use_comments: bool = True, extended: bool = True,
+               sure_only: bool = False) -> list[Naming]:
     mapping = mapping or Mapping()
     tfms = None
     out = []
@@ -177,10 +195,84 @@ def name_fonts(dvi: DvipsFile, mapping: Mapping | None = None, *, shapes: bool =
         out.append(n)
     out = [_in_context(n, out, guess_one) for n in out]
     out = _fewer_fonts(out)
+    out = choose(out, accept_weak=accept_weak, sure_only=sure_only)
     for n in out:
-        n.accepted = accept_weak and n.status == "weak"
         n.notes = explain.notes(n)
     return out
+
+
+def is_common(cand: Candidate, used_families: frozenset[str] | set[str] = frozenset()) -> bool:
+    """Whether a font is in the default candidate set, or of a family the
+    document already uses: see the module docstring."""
+    return not cand.tfm.extended or candidates.family_of(cand.name) in used_families
+
+
+def has_type1(name: str) -> bool:
+    from . import render
+    return name in render.font_map()
+
+
+def choose(names: list[Naming], *, accept_weak: bool = False,
+           sure_only: bool = False) -> list[Naming]:
+    """Decide, for each weak font, whether it is substituted and by what
+    (``Naming.accepted``, ``Naming.choice``); rename sure fonts with an
+    unusual name to a common look-alike.  See the module docstring."""
+    families = [candidates.family_of(n.cand.name) if n.status == "sure" and n.cand is not None
+                else None for n in names]
+    out = []
+    for i, n in enumerate(names):
+        # Families the document's other sure fonts use.
+        used = frozenset(f for j, f in enumerate(families) if f is not None and j != i)
+        m = n.match
+        if n.status == "sure" and n.source == "guess" and m is not None and n.cand is not None \
+                and not is_common(n.cand, used):
+            alt = [s for s in m.alike if is_common(s.cand, used) and has_type1(s.cand.name)
+                   and abs(s.cand.size_pt / n.cand.size_pt - 1) <= REUSE_SIZE_TOLERANCE]
+            if alt:
+                a = min(alt, key=Scored.key)
+                n = Naming(n.font, n.source, n.status, a.cand, m,
+                           f"{n.reason}; named {a.cand} rather than {n.cand}, which draws the same: "
+                           f"a common font", missing=n.missing)
+        if n.status == "weak" and n.cand is not None:
+            n = _choose_weak(n, used, accept_weak, sure_only)
+        out.append(n)
+    return out
+
+
+def _choose_weak(n: Naming, used, accept_weak: bool, sure_only: bool) -> Naming:
+    if sure_only:
+        n.choice = "kept: weak (--sure-only)"
+        return n
+    if accept_weak:
+        n.accepted, n.choice = True, "replaced by the best guess (--accept-weak)"
+        return n
+    m = n.match
+    if m is None or m.best is None:
+        n.choice = "kept: weak"
+        return n
+    best = m.best
+    lim = best.total + match.SURE_MARGIN
+    pool = {str(s.cand): s for s in [best] + m.ranked + m.alike
+            if s.rendered and s.fit is not None and s.fit <= shape.POOR_SHAPE and s.total < lim}
+    if not pool:
+        why = (f"no candidate's shapes fit (best r {best.fit:.2f})" if best.fit is not None
+               else "its shapes could not be checked")
+        n.choice = f"kept: {why}"
+        return n
+    common = [s for s in pool.values() if is_common(s.cand, used)]
+    if not common:
+        n.choice = f"kept: only unusual fonts fit ({', '.join(sorted(pool)[:3])})"
+        return n
+    usable = [s for s in common if has_type1(s.cand.name)] or common
+    pick = min(usable, key=Scored.key)
+    n.accepted = True
+    if pick.cand == n.cand:
+        n.choice = "replaced: the best guess is a common font that draws the characters"
+        return n
+    n = Naming(n.font, n.source, n.status, pick.cand, m, n.reason, accepted=True,
+               missing=n.missing,
+               choice=f"replaced by {pick.cand}, a common font that fits nearly as well as {n.cand}")
+    return n
 
 
 # A renamed font must keep its size: look-alikes are judged at the

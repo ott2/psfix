@@ -35,8 +35,11 @@ is weighed again against the rest of the document: a size or family
 that none of its sure fonts uses is less likely (a dagger in a 10pt
 paper is cmsy at 10, 8, 7 or 5 points).  Where two fonts at the same
 size draw the characters alike, the one the document already uses is
-named, so the PDF has fewer fonts.  Only sure fonts will
-be replaced; weak guesses are flagged.  Where a font stays a bitmap for
+named, so the PDF has fewer fonts.  A weak guess says what kind of
+doubt it is in: a *variant* (the rival draws the characters alike, as
+far as the original shows: cmr6 against cmr5 at 1.095X) or *identity*
+(the rival draws something else, a centred dot against an asterisk), and
+what `fix` will do with it (`weak*` when it replaces it).  Where a font stays a bitmap for
 a known reason (a font with no Type 1 version, such as blackboard bold
 bbm or chess; a font that is not in TeX Live; an overlay font), the
 report says why, from a table shipped with psfix
@@ -50,18 +53,26 @@ input, and rerun.  See `notes/phase1-proposal.md` for the format.
 
     psfix fix FILE.ps [-o OUT.pdf] [--ps OUT.ps] [--map M.toml ...] [--accept-weak]
 
-names the fonts as `psfix fonts` does, replaces every sure font (and,
-with `--accept-weak`, every weak guess) by its Type 1 version from TeX
-Live, and runs Ghostscript (`-dSAFER`) to write the PDF (default
-`FILE.pdf` in the current directory; an existing file is not
-overwritten without `--force`).  Each replaced font keeps the original
-document's character widths, so the layout is unchanged.  Fonts that are
-weak, unnamed, have no Type 1 version, or sit inside an embedded figure
-stay bitmaps; `fix` lists them and why.  `--ps` keeps the rewritten
+names the fonts as `psfix fonts` does, replaces them by their Type 1
+versions from TeX Live, and runs Ghostscript (`-dSAFER`) to write the
+PDF (default `FILE.pdf` in the current directory; an existing file is
+not overwritten without `--force`).  Each replaced font keeps the
+original document's character widths, so the layout is unchanged.
+
+Sure fonts are always replaced.  A weak font is replaced when a font
+from psfix's default candidates (or of a family the document already
+uses) draws its characters and fits nearly as well as the best guess:
+the best guess if it is such a font, else the best such font.  It stays
+a bitmap when no candidate draws its characters, or when only unusual
+fonts (Devanagari, chess, Polish Computer Modern, ...) do.
+`--accept-weak` replaces every weak font by its best guess;
+`--sure-only` keeps them all.  `fix` lists the guesses worth a look
+(identity doubts) and every font kept as a bitmap, with the reason
+(also: no Type 1 version, inside an embedded figure).  `--ps` keeps the rewritten
 PostScript too.  Pages that `dvips -r` wrote last first (the header
 says `%%Pages: N -1`) are put in reading order, unless `--keep-order`.
-Exit status: 0 all fonts handled as named, 1 some weak or unnamed fonts
-kept as bitmaps, 2 error.
+Exit status: 0 nothing to check, 1 some fonts kept as bitmaps for doubt
+or replaced on a guess worth a look, 2 error.
 
 ## Acknowledgements
 
