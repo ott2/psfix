@@ -183,6 +183,19 @@ downloaded files with `-I`.
   and commit in the same parallel batch.  Push to GitHub only when
   Andras asks.  End messages with
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- **Releasing** follows `notes/releasing.md`, as for the sibling projects
+  (`../isabelle-block`):
+  - between releases the version ends in `.dev0`;
+  - the release notes are the version-bump commit's message;
+  - build before tagging;
+  - a tag push publishes the GitHub Release via
+    `.github/workflows/release.yml`.  Keep that file mechanism-identical
+    to the siblings' copies, so that only the Release title differs.
+
+  When Andras asks for a release, Claude does all of it through the tag
+  push and the GitHub Release; a release request covers its pushes.
+  The PyPI upload (`twine upload -r pypi-psfix`) is Andras's alone:
+  never upload to PyPI.
 - Scratch files go in `scratch/` (gitignored), never `/tmp`.
 - Every recurring step becomes a feature of the tool, with a test, not
   a scratch script.  Tests run offline.

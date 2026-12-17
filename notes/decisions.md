@@ -406,9 +406,8 @@ already contain dvips bitmap fonts (the later "repair PDFs" phase).
   on Andras's collection, but the command line may still change.
 - The author is listed by name only, with no email address (Andras can
   add one).  Project URLs point to github.com/ott2/psfix.
-- Uploads go through a GitHub release and PyPI trusted publishing
-  (`.github/workflows/publish.yml`), so no token is stored.  The steps
-  are in `notes/releasing.md`.
+- ~~Uploads go through a GitHub release and PyPI trusted publishing.~~
+  Replaced the same day (below).
 - A `tests` workflow runs the offline tests on Linux and macOS, Python
   3.11-3.14, without TeX Live or Ghostscript (4 tests skip).  Only 3.14
   and 3.15 were tried locally.  A scan found no features newer than 3.11.
@@ -417,3 +416,15 @@ already contain dvips bitmap fonts (the later "repair PDFs" phase).
 - The README is the PyPI page.  It gained install instructions, what
   psfix needs, and the mapping-file format, and its links to `notes/`
   are now absolute.
+
+## 17 Dec 2026: release like the sibling projects (Andras)
+
+Andras: reuse the GitHub workflow of the sibling projects
+(`../isabelle-block`), so that `gh` isn't needed.  Pushing a `vX.Y.Z`
+tag makes the GitHub Release, with the version-bump commit's message as
+its notes (`.github/workflows/release.yml`, a copy of isabelle-block's
+that differs only in the Release title).  Andras uploads to PyPI by hand
+with `twine upload -r pypi-psfix`.  The trusted-publishing workflow is
+gone.  Between releases the version ends in `.dev0` (now 0.1.0.dev0).
+The process is in `notes/releasing.md`.  The `tests` workflow stays: it
+needs no `gh` and no secrets.
