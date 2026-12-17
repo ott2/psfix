@@ -61,3 +61,11 @@
   with the `DVIPSBitmapFont` comments removed, so that the fixture can be
   shared.  These would need TeX Live, so they would run as an optional
   suite.
+- **Census: more sources.**  Read PostScript inside `.tar.gz` and
+  `.zip` members (as data, without extracting), and `.Z` files.  Count
+  PDFs that hold dvips Type 3 bitmap fonts (`pdffonts`), as input for
+  the PDF repair phase.
+- **Census in parallel.**  `render.run_mf` writes into the shared cache
+  directory, so two processes drawing the same font would collide.
+  Drawing in a private directory and renaming the GF file into place
+  would make `--jobs N` safe.

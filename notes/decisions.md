@@ -370,3 +370,31 @@ was still needed.  It was not: no code or test used it.  Removed:
   well in 3.
 
 The files stay in the git history.
+
+## 17 Dec 2026: `psfix census` (Andras asked; details Claude)
+
+Andras asked for a script to survey an archive of PostScript files, as
+data on which files to look at next.  It is a subcommand, not a script,
+since it will recur.  Choices:
+
+- **Naming by default**, `--quick` to only read the files.  Only naming
+  tells "fix" from "look"; dvips's comments alone say just which files
+  need guessing.  The corpus (90 distinct dvips files) takes 5 minutes
+  with a warm cache: 3.3 s per file, 21 s for the largest (fasc5a,
+  fasc6a).
+- **TSV, one row per file, written as each is done**, so that
+  `--resume` can continue an interrupted run.  It reads back the paths
+  already listed.  `--fonts` adds one row per font, for questions across
+  the archive (which fonts are most often weak, ...).
+- **Copies are skipped** by the SHA-1 of the decompressed PostScript
+  (the corpus has six: `X.ps` beside `X.ps.gz`, and 1996-02 =
+  UU-CS-1996-02).
+- An error while naming a file is a row, not the end of the census.
+- `next` is `look` exactly when `fix` would exit with 1 (identity
+  guesses, and fonts kept for doubt).  Fonts kept for other reasons (in
+  a figure, no Type 1 version) don't make a file `look`: nothing a human
+  decides would change them.
+
+Not done: `.Z` (compress) files and PostScript inside `.tar.gz` or
+`.zip` (~/bib/papers has 47 `.tar.gz`, but no `.Z`), and PDFs that
+already contain dvips bitmap fonts (the later "repair PDFs" phase).

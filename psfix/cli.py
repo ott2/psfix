@@ -2,6 +2,7 @@
 
     psfix fonts FILE.ps [--map M.toml ...] [--write-map OUT.toml]
     psfix fix   FILE.ps [-o OUT.pdf] [--ps OUT.ps] [--map M.toml ...] [--accept-weak]
+    psfix census DIR_OR_FILE ... [-o FILES.tsv] [--fonts FONTS.tsv] [--quick] [--resume]
 
 Exit status: 0 done; 1 done, but some fonts are unsure or unnamed;
 2 refused (not dvips output, no bitmap fonts) or error.
@@ -148,10 +149,8 @@ def cmd_fix(args) -> int:
     if args.ps:
         Path(args.ps).write_bytes(ps)
     rewrite.to_pdf(ps, out)
-    kept = [d for d in decisions if not d.replaced]
-    guessed = [d for d in decisions if d.replaced and d.naming.status == "weak"]
-    variants = [d for d in guessed if d.naming.match and d.naming.match.doubt == "variant"]
-    check = [d for d in guessed if d not in variants]
+    o = rewrite.outcome(decisions)
+    kept, variants, check = o.kept, o.variants, o.check
     print(f"wrote {out}: {len(decisions) - len(kept)} of {len(decisions)} bitmap fonts "
           f"replaced by Type 1 fonts" + order)
     if variants:
@@ -166,11 +165,35 @@ def cmd_fix(args) -> int:
         print(f"  {len(kept)} kept as bitmaps:")
     for d in sorted(kept, key=lambda d: (naming.ORDER.get(d.naming.status, 9), d.font.key)):
         print(f"  {d.font.key:8} {describe(d.naming):28} {chars(d.font):24}  {d.kept}")
-    unsure = [d for d in kept if d.naming.status in ("weak", "none")] + check
+    unsure = o.unsure
     if unsure:
         print(f"  details: psfix fonts {args.file}; to settle a font, set it in"
               f" {mapping.document_map_path(path).name}")
     return EXIT_UNSURE if unsure else EXIT_OK
+
+
+def cmd_census(args) -> int:
+    from . import census
+    out = Path(args.output) if args.output else None
+    fonts_out = Path(args.fonts) if args.fonts else None
+    if args.resume and out is None:
+        print("psfix: --resume needs -o", file=sys.stderr)
+        return EXIT_ERROR
+    for target in (out, fonts_out):
+        if target is not None and target.exists() and not (args.force or args.resume):
+            print(f"psfix: {target} exists; use --resume to continue it or --force to overwrite",
+                  file=sys.stderr)
+            return EXIT_ERROR
+    paths = [Path(p) for p in args.paths]
+    missing = [p for p in paths if not p.exists()]
+    if missing:
+        print(f"psfix: no such file or directory: {missing[0]}", file=sys.stderr)
+        return EXIT_ERROR
+    rows = census.run(paths, out=out, fonts_out=fonts_out, quick=args.quick,
+                      maps=[Path(p) for p in args.map], resume=args.resume,
+                      any_name=args.any_name, progress=None if args.no_progress else sys.stderr)
+    print(census.summary(rows), file=sys.stdout if out else sys.stderr)
+    return EXIT_OK
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -209,6 +232,24 @@ def build_parser() -> argparse.ArgumentParser:
     x.add_argument("--ignore-comments", action="store_true",
                    help="guess every font, even where dvips named it (for testing)")
     x.set_defaults(func=cmd_fix)
+
+    c = sub.add_parser("census", help="survey a collection of PostScript files: which need a look")
+    c.add_argument("paths", nargs="+", metavar="DIR_OR_FILE",
+                   help="files, or directories searched for *.ps, *.eps (gzipped or not)")
+    c.add_argument("-o", "--output", metavar="FILES.tsv",
+                   help="one row per file (default: standard output, summary on standard error)")
+    c.add_argument("--fonts", metavar="FONTS.tsv", help="also one row per bitmap font")
+    c.add_argument("--quick", action="store_true",
+                   help="only read the files: don't name the fonts (much faster)")
+    c.add_argument("--map", action="append", default=[], metavar="M.toml",
+                   help="mapping file for every document (FILE.psfix.toml beside each is read too)")
+    c.add_argument("--resume", action="store_true",
+                   help="continue the census in -o (and --fonts): skip the files it lists")
+    c.add_argument("--force", action="store_true", help="overwrite the output files")
+    c.add_argument("--any-name", action="store_true",
+                   help="in directories, read every file that starts as PostScript, whatever its name")
+    c.add_argument("--no-progress", action="store_true", help="no line per file on standard error")
+    c.set_defaults(func=cmd_census, file="")
     return p
 
 

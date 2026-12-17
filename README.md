@@ -74,6 +74,38 @@ says `%%Pages: N -1`) are put in reading order, unless `--keep-order`.
 Exit status: 0 nothing to check, 1 some fonts kept as bitmaps for doubt
 or replaced on a guess worth a look, 2 error.
 
+## Surveying a collection
+
+    psfix census DIR_OR_FILE ... [-o FILES.tsv] [--fonts FONTS.tsv] [--quick] [--resume]
+
+reads every `*.ps` and `*.eps` file (gzipped or not) under the
+directories given, and writes one tab-separated row per file.  Each row
+gives the dvips version, resolution, pages, bitmap fonts, fonts named by
+dvips's comments, and fonts in embedded figures.  After naming the fonts
+as `psfix fonts` does, it adds counts of sure, weak and unnamed fonts,
+what `fix` would replace, and how many fonts need a look.  The `next`
+column says what to do with the file:
+
+- `fix`: `psfix fix` handles it with nothing to check;
+- `look`: some fonts are guesses worth a look, or stay bitmaps for
+  doubt;
+- `skip`: not dvips output, no bitmap fonts, or a copy of a file listed
+  before it (compared after decompressing);
+- `error`: unreadable.
+
+`--fonts` writes one row per bitmap font as well: its characters, dvips's
+name for it if any, psfix's name, how well the rendering fits, the kind
+of doubt, and what `fix` does with it.  A summary at the end lists the
+files with most to look at.
+
+Naming takes a few seconds per document, more the first time a font is
+drawn.  `--quick` only reads the files, and marks those needing guesses
+as `guess`.  Rows are written as each file is done, so an interrupted
+census can be continued with `--resume`.  `--any-name` also reads files
+with other names that start as PostScript.  A mapping file beside a
+document (`FILE.psfix.toml`) is used, so a document settled by one is
+marked `fix`.
+
 ## Acknowledgements
 
 psfix is a new implementation, inspired by:

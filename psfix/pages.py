@@ -40,6 +40,11 @@ def _page_starts(data: bytes) -> list[int]:
             if not any(a <= m.start() < b for a, b in docs)]
 
 
+def count(data: bytes) -> int:
+    """The number of pages: the ``%%Page:`` lines outside embedded figures."""
+    return len(_page_starts(data))
+
+
 class OrderError(ValueError):
     pass
 

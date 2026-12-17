@@ -150,6 +150,26 @@ def decide(dvi: DvipsFile, names: list) -> list[Decision]:
     return out
 
 
+@dataclass
+class Outcome:
+    """What ``fix`` reports about its decisions."""
+    replaced: list[Decision]
+    variants: list[Decision]       # replaced on a close call between fonts that draw alike
+    check: list[Decision]          # replaced on a guess worth a look
+    kept: list[Decision]           # left as bitmaps
+    unsure: list[Decision]         # kept for doubt (weak or unnamed), and the guesses to check
+
+
+def outcome(decisions: list[Decision]) -> Outcome:
+    replaced = [d for d in decisions if d.replaced]
+    kept = [d for d in decisions if not d.replaced]
+    guessed = [d for d in replaced if d.naming.status == "weak"]
+    variants = [d for d in guessed if d.naming.match and d.naming.match.doubt == "variant"]
+    check = [d for d in guessed if d not in variants]
+    unsure = [d for d in kept if d.naming.status in ("weak", "none")] + check
+    return Outcome(replaced, variants, check, kept, unsure)
+
+
 def texps() -> bytes:
     """dvips's texps.pro (which defines ``rf``), from the TeX installation."""
     path = render._kpsewhich("texps.pro")

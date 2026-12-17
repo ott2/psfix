@@ -28,7 +28,21 @@ from pathlib import Path
 
 
 class NotDvipsError(ValueError):
-    """The file is not PostScript from dvips, or has no bitmap fonts to fix."""
+    """The file is not PostScript from dvips, or has no bitmap fonts to fix.
+    ``kind`` says which (for a census); ``creator`` is the %%Creator, if read."""
+    kind = "not dvips"
+
+    def __init__(self, message: str, creator: str = ""):
+        super().__init__(message)
+        self.creator = creator
+
+
+class NotPostScriptError(NotDvipsError):
+    kind = "not PostScript"
+
+
+class NoBitmapFontsError(NotDvipsError):
+    kind = "no bitmap fonts"
 
 
 class ParseError(ValueError):
@@ -207,12 +221,12 @@ def parse(data: bytes, path: Path | None = None) -> DvipsFile:
     if data[:2] == b"\x1f\x8b":
         data = gzip.decompress(data)
     if not data.startswith(b"%!"):
-        raise NotDvipsError("not a PostScript file (no %! at the start)")
+        raise NotPostScriptError("not a PostScript file (no %! at the start)")
     cm = _CREATOR.search(data, 0, 4096)
     creator = cm.group(1).decode("latin-1") if cm else ""
     td = _TEXDICT.search(data)
     if td is None:
-        raise NotDvipsError(f"not dvips output (no TeXDict setup line; creator {creator!r})")
+        raise NotDvipsError(f"not dvips output (no TeXDict setup line; creator {creator!r})", creator)
     numbers = td.group(1).split()
     resolution = (int(numbers[-2]), int(numbers[-1]))
     mag = int(numbers[-3]) or 1000
@@ -235,9 +249,18 @@ def parse(data: bytes, path: Path | None = None) -> DvipsFile:
                 break
         fonts.append(font)
     if not fonts:
-        raise NotDvipsError("no bitmap (Type 3) fonts from dvips in the file")
+        raise NoBitmapFontsError("no bitmap (Type 3) fonts from dvips in the file", creator)
     return DvipsFile(path=path, data=data, creator=creator, resolution=resolution,
                      compressed=compressed, fonts=fonts, mag=mag, setup=td.start())
+
+
+_VERSION = re.compile(r"\bdvips\S*\s+(\d+\.\d+\w*)", re.I)
+
+
+def dvips_version(creator: str) -> str:
+    """The dvips version in a %%Creator line ("5.58f"), or ""."""
+    m = _VERSION.search(creator)
+    return m.group(1) if m else ""
 
 
 def read(path: str | Path) -> DvipsFile:
