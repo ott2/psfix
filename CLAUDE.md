@@ -11,8 +11,11 @@ This is a **fresh Python implementation**, meant for release as free
 software under the MIT licence (`LICENSE`).  It is not a translation of
 the existing tools.
 
-Status (4 Dec 2026): nothing is built yet.  This file is the hand-off
-from the `~/bib` project, where the need arose.
+Status (17 Dec 2026): `psfix fonts` and `psfix fix` work (Phase 1 and
+most of Phase 2's matching); see `README.md` and `notes/`.  This file
+began as the hand-off from the `~/bib` project, where the need arose.
+The repository is on GitHub (`ott2/psfix`).  Tracked files are public
+there: keep corpus contents, scratch output and LPPL code out of them.
 
 ## Prior art: read it for ideas, don't copy it
 
@@ -172,8 +175,8 @@ downloaded files with `-I`.
 - **Commit after each coherent step, without waiting to be asked.**
   Write the message to `.gitcommit.txt`, confirm it was written, then
   `git commit -F .gitcommit.txt -- <paths>`.  Never write the message
-  and commit in the same parallel batch.  The repository has no remote
-  yet.  End messages with
+  and commit in the same parallel batch.  Push to GitHub only when
+  Andras asks.  End messages with
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - Scratch files go in `scratch/` (gitignored), never `/tmp`.
 - Every recurring step becomes a feature of the tool, with a test, not
