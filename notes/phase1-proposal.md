@@ -65,7 +65,7 @@ editing one line is the whole correction loop.
 
 1. A `[fonts]` entry wins.
 2. Else a `DVIPSBitmapFont` comment, with the size snapped to a standard
-   magstep when within 0.5% (what `reference/pkf` does).
+   magstep when within 0.5% (what Andras's `pkf` script does).
 3. Else the matcher, as tried in `notes/matching.md`: integer
    escapements plus ink boxes against every TFM in TeX's font
    directories at the standard magsteps, then multiples of 0.1.

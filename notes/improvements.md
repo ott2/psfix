@@ -55,3 +55,9 @@
 - **1.1X versus 1.095X.**  Some sites made fonts at 1.1 (660 dpi at 600),
   which fits 1996-02 better than \magstephalf; check whether a series
   prior for 1.1 settles fonts like 1996-02 `Fp` (75/86 escapements).
+- **Tests for the failure modes nobody has a document for.**  The
+  "unchecked" entries in `notes/failure-modes.md` (1 read as ∞, ≤ as ⊊,
+  bbm at 1.1X, ...) could each become a small TeX file run through dvips
+  with the `DVIPSBitmapFont` comments removed, so that the fixture can be
+  shared.  These would need TeX Live, so they would run as an optional
+  suite.

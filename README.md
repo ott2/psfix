@@ -80,7 +80,8 @@ psfix is a new implementation, inspired by:
 
 - **pkfix**, by Heiko Oberdiek;
 - **pkfix-helper**, by Scott Pakin;
-- Andras Salamon's wrapper scripts and notes, kept in `reference/`.
+- Andras Salamon's wrapper scripts and his notes on the fonts they got
+  wrong (see `notes/failure-modes.md`).
 
 pkfix and pkfix-helper are distributed with TeX Live under the LaTeX
 Project Public License.  psfix contains no code from them.

@@ -38,7 +38,11 @@ there: keep corpus contents, scratch output and LPPL code out of them.
   should acknowledge both authors, and Andras's scripts too, as the
   inspiration.
 
-### Andras's workflow (`reference/`, his own scripts, tracked here)
+### Andras's workflow (his own scripts)
+
+These were tracked in `reference/` until 17 Dec 2026.  They were
+removed once psfix replaced them, and their lessons are recorded in the
+notes (see `notes/decisions.md`).  They are still in the git history.
 
 - `pkfixh FILE.ps [-f Fa=cmr10@1.2X ...]` runs pkfix-helper (with the
   cache, and `PERL_HASH_SEED=0` for runs that repeat exactly), then
@@ -51,16 +55,17 @@ there: keep corpus contents, scratch output and LPPL code out of them.
 - `pkf FILE.ps` is for files whose dvips did write the
   `DVIPSBitmapFont` comments.  It builds the `-f` arguments from them,
   snapping the magnification to 1.0, 1.1 or 1.2.
-- `pkfix-helper.diff` is Andras's 2017 patch.  It no longer applies to
-  1.6 (all three hunks fail).  Its changes are design input:
+- `pkfix-helper.diff` was Andras's 2017 patch.  It no longer applies to
+  1.6 (all three hunks fail).  Its changes were design input:
   - Snap scales to standard magsteps (1.0, 1.095, 1.2, 1.44, 1.728,
     2.074, 2.488) before falling back to multiples of 0.1.
   - Warn of a poor match at a mismatch of 0.6, not 1.0.
   - Give the contact sheet defaults, so an unmatched font doesn't
     break it.
-- `pkfix-helper-example.txt` lists the overrides Andras needed in
-  practice.  It is a catalogue of failure modes, and each item should
-  become a test case or a rule.  For example:
+- `pkfix-helper-example.txt` listed the overrides Andras needed in
+  practice: a catalogue of failure modes.  Each item should become a
+  test case or a rule.  `notes/failure-modes.md` restates the catalogue
+  and gives psfix's status on each item.  For example:
   - footnote daggers and stars matched as cmr6, cmtt8 or cmex10
     instead of cmsy;
   - ≤ in cmmi read as ⊊ in msbm;
@@ -202,7 +207,7 @@ file.  That filing convention is for `~/bib` to decide.  Don't edit
 
 1. Read pkfix and pkfix-helper, and write up the algorithms in
    `notes/prior-art.md`, in your own words.
-2. Run the existing pipeline (`reference/pkfixh`, with its paths fixed
+2. Run the existing pipeline (Andras's `pkfixh`, with its paths fixed
    in a scratch copy) on the corpus.  Record per file:
    - which fonts are named by comments;
    - which are guessed, and how confidently;

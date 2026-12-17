@@ -353,3 +353,20 @@ shapes fit).  Of the replaced ones with a hint: 5 agree, 8 were `-k`
 cmsl10 0.11 against cmti10 0.23; ...) and thesis `Fm` is a tie (cmmi10
 0.152, cmti10 0.158), listed as worth a look.
 
+## 17 Dec 2026: `reference/` removed (Andras)
+
+With the repository public on GitHub, Andras asked whether `reference/`
+was still needed.  It was not: no code or test used it.  Removed:
+
+- `pkfixh`, `pkfixhprob`, `pkf`: replaced by psfix.  The baseline
+  (`notes/baseline.md`) records what they did, and the corpus's
+  `.pkfixh` files keep the commands themselves.
+- `pkfix-helper.diff`: its ideas are in CLAUDE.md and in psfix.  Most of
+  its lines were pkfix-helper's own (LPPL) code, as diff context.
+- `pkfix-helper-example.txt`: restated in `notes/failure-modes.md`,
+  without its local paths or the paper it names, with psfix's status on
+  each item.  Of the 30 corpus disagreements rendered for it, psfix's
+  choice draws the original closer than the hint in 27, and equally
+  well in 3.
+
+The files stay in the git history.

@@ -1,6 +1,6 @@
 # Baseline: the existing pipeline on the corpus
 
-Run 4 Dec 2026, with `reference/pkfixhprob`'s steps (paths fixed, in an
+Run 4 Dec 2026, following the steps of Andras's `pkfixhprob` script (paths fixed, in an
 untracked scratch script): pkfix-helper 1.6 with `-v`, Andras's TFM cache,
 `PERL_HASH_SEED=0`, `GS="gs -dSAFER"`; then pkfix 1.7; then
 `ps2pdf -dSAFER`.  Contact sheets were rendered and compared by eye
@@ -25,7 +25,7 @@ This is the score psfix has to beat.
 
 Total: 23 wrong of 152 fonts (15%).  Every PDF ended with no Type 3 fonts,
 so the wrong fonts are silently wrong.  Errors in fonts with comments
-would not happen in practice: Andras uses `reference/pkf` for those,
+would not happen in practice: Andras uses his `pkf` script for those,
 which passes the comment names straight through.  Those two files still
 measure how well width matching works.
 
