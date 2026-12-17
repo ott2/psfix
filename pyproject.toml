@@ -5,8 +5,34 @@ description = "Readable PDFs from old TeX PostScript: name dvips bitmap fonts an
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
+authors = [{ name = "Andras Salamon" }]
 requires-python = ">=3.11"
 dependencies = []
+keywords = ["dvips", "PostScript", "PDF", "TeX", "fonts", "bitmap fonts", "Type 3", "Type 1",
+            "pkfix", "archive", "digital preservation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Printing",
+    "Topic :: Text Processing :: Fonts",
+    "Topic :: Text Processing :: Markup :: LaTeX",
+    "Topic :: System :: Archiving",
+]
+
+[project.urls]
+Homepage = "https://github.com/ott2/psfix"
+Source = "https://github.com/ott2/psfix"
+Issues = "https://github.com/ott2/psfix/issues"
 
 [project.scripts]
 psfix = "psfix.cli:main"

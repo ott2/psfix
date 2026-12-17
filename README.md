@@ -3,8 +3,31 @@
 Turn PostScript from old versions of dvips, which embed TeX fonts as
 low-resolution bitmaps, into PDFs that use the scalable Type 1 fonts.
 
-Work in progress.  MIT licence.  Needs Python 3.11 or later, TeX Live
-(`kpsewhich`, `mf`) and Ghostscript (`gs`); no Python packages.
+Technical reports and preprints from before about 2000 often survive only
+as such PostScript.  Older dvips did not record which font each bitmap
+came from, so psfix works it out: from the character widths, and by
+drawing the candidate fonts and comparing them with the bitmaps.  It
+says how sure it is, and shows a human only the fonts it is unsure of.
+
+Alpha: it works on the author's collection of reports, but the command
+line and the output may still change.  MIT licence.
+
+## Installing
+
+    pipx install psfix        # or: pip install psfix
+
+psfix needs no Python packages, but it does need, on the PATH:
+
+- Python 3.11 or later;
+- TeX Live, with `kpsewhich` and Metafont (`mf`), for the fonts' metrics,
+  sources and Type 1 files (a full installation finds the most fonts);
+- Ghostscript (`gs`), to write the PDF.
+
+It was developed on macOS (TeX Live 2026 and Ghostscript from Homebrew).
+Linux should work but has not been tried on real documents.
+
+psfix reads the PostScript as data and never runs it itself.  Only
+Ghostscript runs it, and always with `-dSAFER`.
 
 **Ghostscript 9.50 or later** is required: that release reworked
 `-dSAFER`, which psfix passes on every call.  Use the **latest release**
@@ -17,7 +40,7 @@ fonts that have no Metafont source, from TeX Live's own Type 1 files.
 
 ## Naming the fonts
 
-    python3 -m psfix fonts FILE.ps [--map M.toml ...] [--write-map OUT.toml]
+    psfix fonts FILE.ps [--map M.toml ...] [--write-map OUT.toml]
 
 lists every bitmap font with the name psfix gives it, where the name came
 from (a mapping file, dvips's own comment, or a guess), and how sure it
@@ -47,7 +70,24 @@ report says why, from a table shipped with psfix
 
 `--write-map` writes a starter mapping file (TOML): sure fonts set, weak
 guesses commented out.  Edit it, save it as `FILE.psfix.toml` beside the
-input, and rerun.  See `notes/phase1-proposal.md` for the format.
+input (for `foo.ps` or `foo.ps.gz`: `foo.psfix.toml`), and rerun.  Files
+given with `--map` (for a whole series of reports, say) are read first,
+and later ones override earlier ones:
+
+```toml
+[fonts]
+Fv = "cmr17 @ 20.74pt"     # exact name and size
+Fu = "cmsy10 @ 1.2X"       # name and magnification
+Ft = "cmsy*"               # family: psfix picks the font and size
+Fq = "cmsl10 | cmr10"      # choose between these only
+Fa = "keep"                # leave as a bitmap
+"doc1/Fa" = "cmr8"         # a font inside an embedded figure
+
+[candidates]
+include = ["wncyr*"]       # TFM name patterns to consider as well
+exclude = ["icm*"]         # never consider these
+magnifications = [1.0, 1.095]   # treat these as the likeliest
+```
 
 ## Making the PDF
 
@@ -113,7 +153,12 @@ psfix is a new implementation, inspired by:
 - **pkfix**, by Heiko Oberdiek;
 - **pkfix-helper**, by Scott Pakin;
 - Andras Salamon's wrapper scripts and his notes on the fonts they got
-  wrong (see `notes/failure-modes.md`).
+  wrong (see [notes/failure-modes.md](https://github.com/ott2/psfix/blob/main/notes/failure-modes.md)).
 
 pkfix and pkfix-helper are distributed with TeX Live under the LaTeX
 Project Public License.  psfix contains no code from them.
+
+How psfix matches fonts, and why, is written up in
+[notes/](https://github.com/ott2/psfix/blob/main/notes):
+`matching.md` (the evidence and how it is weighed) and `decisions.md`
+(the design decisions, dated).

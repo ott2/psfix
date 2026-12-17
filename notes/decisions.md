@@ -398,3 +398,22 @@ since it will recur.  Choices:
 Not done: `.Z` (compress) files and PostScript inside `.tar.gz` or
 `.zip` (~/bib/papers has 47 `.tar.gz`, but no `.Z`), and PDFs that
 already contain dvips bitmap fonts (the later "repair PDFs" phase).
+
+## 17 Dec 2026: preparing for PyPI (Andras asked; details Claude)
+
+- The name `psfix` was free on PyPI and TestPyPI (checked 17 Dec 2026).
+- The first release is 0.1.0, "Development Status :: 3 - Alpha": it works
+  on Andras's collection, but the command line may still change.
+- The author is listed by name only, with no email address (Andras can
+  add one).  Project URLs point to github.com/ott2/psfix.
+- Uploads go through a GitHub release and PyPI trusted publishing
+  (`.github/workflows/publish.yml`), so no token is stored.  The steps
+  are in `notes/releasing.md`.
+- A `tests` workflow runs the offline tests on Linux and macOS, Python
+  3.11-3.14, without TeX Live or Ghostscript (4 tests skip).  Only 3.14
+  and 3.15 were tried locally.  A scan found no features newer than 3.11.
+- The sdist carries the tests (`MANIFEST.in`); `tools/check_dist.sh`
+  checks a build before a release.
+- The README is the PyPI page.  It gained install instructions, what
+  psfix needs, and the mapping-file format, and its links to `notes/`
+  are now absolute.
