@@ -14,7 +14,8 @@ the existing tools.
 Status (17 Dec 2026): `psfix fonts` and `psfix fix` work (Phase 1 and
 most of Phase 2's matching); see `README.md` and `notes/`.  This file
 began as the hand-off from the `~/bib` project, where the need arose.
-The repository is on GitHub (`ott2/psfix`).  Tracked files are public
+The repository is on GitHub (`ott2/psfix`), and psfix is on PyPI
+since 0.1.0 (18 Dec 2026, Andras's upload, built from 0ee48ac).  Tracked files are public
 there: keep corpus contents, scratch output and LPPL code out of them.
 
 ## Prior art: read it for ideas, don't copy it
